@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>LEAP Internship Management System</title>
+    <meta name="theme-color" content="#101310" />
+    <meta name="color-scheme" content="light" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/style.css" />
+</head>
+
+<body>
+    <!-- The whole interface is drawn into these three containers by the JavaScript files below -->
+    <div id="app"></div>
+    <div id="modal"></div>
+    <div class="toast" id="toast"></div>
+
+    <!-- Order matters: application scripts use helpers and shared actions defined earlier. -->
+    <script src="js/vendor/qrcode.js"></script>
+    <!-- third-party QR code generator (MIT licence) -->
+    <script src="js/helpers.js"></script>
+    <!-- Helpers, icons, demo data, and assessment calculations -->
+    <script src="js/shell.js"></script>
+    <!-- Layout, router, login, tutorial, and shared actions -->
+    <script src="js/student.js"></script>
+    <!-- Student pages and workflows -->
+    <script src="js/staff.js"></script>
+    <script src="js/auth.js"></script>
+    <!-- Supabase Auth session for live accounts; demo accounts stay in localStorage -->
+    <script src="js/config.js"></script>
+    <!-- Live Supabase project URL and publishable key (blank keeps the demo local) -->
+    <script src="js/supabase.js"></script>
+    <!-- Optional authenticated Supabase messaging and location bridge -->
+    <script src="js/engagement.js"></script>
+    <!-- Local messaging, GPS and report-file storage -->
+    <!-- Coordinator, supervisor, host and lecturer workflows; starts the app -->
+</body>
+
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "LEAP Internship System",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "forwardPorts": [8088],
+  "portsAttributes": {
+    "8088": {
+      "label": "LEAP app",
+      "onAutoForward": "openPreview"
+    }
+  },
+  "postAttachCommand": "npm start"
+}

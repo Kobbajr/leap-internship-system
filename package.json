@@ -1,0 +1,13 @@
+{
+  "name": "leap-internship-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LEAP internship management frontend for Limkokwing University of Creative Technology, Sierra Leone",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/ui_test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}
