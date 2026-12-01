@@ -8,5 +8,5 @@
       "onAutoForward": "openPreview"
     }
   },
-  "postAttachCommand": "npm start"
+  "postAttachCommand": "npm run serve"
 }
