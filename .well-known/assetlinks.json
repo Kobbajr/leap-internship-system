@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "com.limkokwing.leap",
-      "sha256_cert_fingerprints": ["REPLACE_WITH_SHA256_FINGERPRINT_FROM_PWABUILDER"]
+      "sha256_cert_fingerprints": ["47:51:06:85:74:B1:C2:AE:0C:27:00:B9:8C:07:00:57:41:B8:51:C0:1F:B5:5A:91:94:C3:DD:5F:B7:60:70:C2"]
     }
   }
 ]
