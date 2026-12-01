@@ -83,3 +83,14 @@ For live invitations, deploy `supabase/functions/invite-staff` and configure its
 The frontend invitation client requires `LEAP_SUPABASE_CONFIG` with the project URL, anon/publishable key, and a current coordinator access-token provider. The local demo login is not live Supabase authentication. Review and apply the migration, Edge Function, Auth email configuration, CORS origin, and role provisioning in a test Supabase project before using real student or staff data.
 
 The migration creates coordinator-controlled eligibility settings (60 minimum credits, fees required, and no existing active placement) and enforces the application checks server-side. The browser demo's eligibility and grading settings remain local and may be configured separately. No production credentials, Supabase project URL, video, Auth email provider, or live authentication configuration is included.
+
+## Install as an Android app (PWA / TWA)
+
+The site is installable: `manifest.webmanifest`, icons in `icons/`, a service worker (`sw.js`), and the `/.well-known/assetlinks.json` template are included. Vercel does not build APKs; generate one from the hosted PWA:
+
+1. Open https://www.pwabuilder.com and enter `https://leap-internship-system.vercel.app`.
+2. Choose **Android**, then **Generate package**. Set the package ID (for example `com.limkokwing.leap`) and note the SHA-256 signing fingerprint.
+3. Replace the two placeholders in `.well-known/assetlinks.json` (`package_name` and `sha256_cert_fingerprints`) with the values from PWABuilder, commit, and push so Vercel redeploys. Without the match, Android shows a URL bar over the app; the app still works.
+4. Download the generated **APK** (sideload to a phone) or **AAB** (Play Store). The APK is produced by PWABuilder, not by Vercel.
+
+Google sign-in keeps working because a TWA opens OAuth pages in Chrome Custom Tabs (a plain WebView wrapper would be rejected with `disallowed_useragent`). Supabase Auth must allowlist every deployed origin — the Vercel origin and the local preview URLs are already in the redirect allow list.
