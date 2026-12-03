@@ -16,7 +16,7 @@ let R = { path: '/', q: {} },
   splashTimer = null,
   splashActive = false,
   GOOGLE_REG = null;
-const SPLASH_DURATION_MS = 7000;
+const SPLASH_DURATION_MS = 4000;
 const LEAP_CAMPUS_EMAIL = 'musa.kayeskamara@limkokwing.edu.sl';
 const LEAP_CAMPUS_ADDRESS = '51 Regent Road, Hill Station, Freetown, Sierra Leone';
 const LEAP_CAMPUS_MAP =
@@ -33,39 +33,8 @@ function renderTutorial() {
   const [title, body] = TUTORIAL[tutorialStep];
   modal(
     'LEAP internship tutorial',
-    `<div class="tutorial-card"><span class="auth-kicker">STEP ${tutorialStep + 1} OF ${TUTORIAL.length}</span><h3>${esc(title)}</h3><p>${esc(body)}</p><div class="tutorial-progress" aria-label="Tutorial progress">${TUTORIAL.map((_, i) => `<i class="${i <= tutorialStep ? 'on' : ''}"></i>`).join('')}</div><div class="actions tutorial-actions"><button class="btn ghost" data-a="tutorialPrev" ${tutorialStep === 0 ? 'disabled' : ''}>Previous</button><button class="btn" data-a="tutorialSpeak">${ico('play')}Narrate this step</button>${tutorialStep < TUTORIAL.length - 1 ? `<button class="btn teal" data-a="tutorialNext">Next step</button>` : '<button class="btn teal" data-a="close">Finish tutorial</button>'}</div><p class="sm muted">Prefer audio? Use “Narrate this step” to listen to this part of the guide.</p></div>`,
+    `<div class="tutorial-card"><span class="auth-kicker">STEP ${tutorialStep + 1} OF ${TUTORIAL.length}</span><h3>${esc(title)}</h3><p>${esc(body)}</p><div class="tutorial-progress" aria-label="Tutorial progress">${TUTORIAL.map((_, i) => `<i class="${i <= tutorialStep ? 'on' : ''}"></i>`).join('')}</div><div class="actions tutorial-actions"><button class="btn ghost" data-a="tutorialPrev" ${tutorialStep === 0 ? 'disabled' : ''}>Previous</button>${tutorialStep < TUTORIAL.length - 1 ? `<button class="btn teal" data-a="tutorialNext">Next step</button>` : '<button class="btn teal" data-a="close">Finish tutorial</button>'}</div></div>`,
   );
-}
-function selectTutorialNarrationVoice() {
-  if (!window.speechSynthesis || typeof window.speechSynthesis.getVoices !== 'function')
-    return null;
-  const voices = window.speechSynthesis.getVoices();
-  const englishVoices = voices.filter((voice) =>
-    /^en(?:-|_|$)/i.test(voice.lang || ''),
-  );
-  const candidates = englishVoices.length ? englishVoices : voices;
-  const preferredNames = [
-    'ryan',
-    'guy',
-    'christopher',
-    'daniel',
-    'google uk english male',
-    'google us english',
-    'david',
-    'mark',
-    'alex',
-    'george',
-    'thomas',
-  ];
-  for (const preferredName of preferredNames) {
-    const voice = candidates.find((item) =>
-      (item.name || '').toLowerCase().includes(preferredName),
-    );
-    if (voice) return voice;
-  }
-  return candidates.find((voice) =>
-    /\b(male|man|boy)\b/i.test(`${voice.name || ''} ${voice.voiceURI || ''}`),
-  ) || null;
 }
 const LIVE_ROLE = {
   student: 'student',
@@ -392,7 +361,6 @@ function modal(title, html, wide = false) {
     `<div class="modalbg" data-a="bg"><div class="modal ${wide ? 'wide' : ''}"><div class="mh"><h2>${title}</h2><button class="btn ghost sm" data-a="close">${ico('x')}Close</button></div><div class="mb">${html}</div></div></div>`;
 }
 const closeModal = () => {
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
   $('#modal').innerHTML = '';
 };
 const V = (f, n) => (f.elements[n] ? f.elements[n].value : '').trim(),
@@ -646,7 +614,6 @@ function finishSplash() {
   if (splashTimer !== null) window.clearTimeout(splashTimer);
   splashTimer = null;
   splashActive = false;
-  stopSplashAudio();
   const path = location.hash.replace(/^#/, '').split('?')[0],
     publicRoute = ['/welcome', '/about', '/verify', '/register'].includes(path);
   if (GOOGLE_REG && location.hash !== '#/register') location.hash = '#/register';
@@ -655,53 +622,16 @@ function finishSplash() {
   const email = $('#login-email');
   if (email) email.focus();
 }
-function splashAudioPlayable(audio) {
-  try {
-    return !!audio && typeof audio.canPlayType === 'function' && audio.canPlayType('audio/wav') !== '';
-  } catch (error) {
-    return false;
-  }
-}
-function setSplashSoundPrompt(visible) {
-  const button = $('#splash-sound');
-  if (button) button.hidden = !visible;
-}
-function playSplashAudio() {
-  const audio = $('#splash-audio');
-  if (!audio || !splashActive) return;
-  if (!splashAudioPlayable(audio)) {
-    setSplashSoundPrompt(true);
-    return;
-  }
-  try {
-    audio.currentTime = 0;
-    const playback = audio.play();
-    if (playback && playback.then)
-      playback.then(() => setSplashSoundPrompt(false)).catch(() => setSplashSoundPrompt(true));
-  } catch (error) {
-    setSplashSoundPrompt(true);
-  }
-}
-function stopSplashAudio() {
-  const audio = $('#splash-audio');
-  if (!splashAudioPlayable(audio)) return;
-  try {
-    audio.pause();
-    audio.currentTime = 0;
-  } catch (error) {}
-}
 function startSplashScreen() {
   const app = $('#app');
   if (!app || splashActive) return;
   splashActive = true;
-  app.innerHTML = `<main id="splash-screen" class="splash-screen" aria-label="Welcome to LEAP"><div class="splash-content"><div class="splash-stage"><div class="splash-scrim" aria-hidden="true"></div><div class="splash-frame" aria-hidden="true"><span class="splash-brandline"><span>LIMKOKWING UNIVERSITY OF CREATIVE TECHNOLOGY <em>·</em> SIERRA LEONE</span></span><span class="splash-rail">LEAP · INTERNSHIP MANAGEMENT SYSTEM</span><span class="splash-progress"><span></span></span></div><section id="splash-leap" class="splash-leap" aria-labelledby="splash-welcome"><div class="splash-leap-inner"><img class="splash-leap-logo" src="Image/Splashscreen_logo_transparent.png" alt="LEAP logo"><div class="splash-leap-copy"><h1 id="splash-welcome">Welcome to the Limkokwing Entrepreneurship Acceleration Platform</h1><p id="splash-loader" class="splash-loader" role="status"><span class="splash-spinner" aria-hidden="true"></span><span>Loading LEAP</span></p></div></div></section><audio id="splash-audio" src="Audio/welcome.wav" preload="auto" aria-hidden="true"></audio><button id="splash-sound" class="splash-sound" type="button" data-a="playSplashAudio" hidden>${ico('sound')}<span>Play welcome audio</span></button></div><button id="splash-skip" class="splash-skip" type="button" data-a="skipSplash">Skip intro</button></div></main>`;
+  app.innerHTML = `<main id="splash-screen" class="splash-screen" aria-label="Welcome to LEAP"><div class="splash-content"><div class="splash-stage"><div class="splash-scrim" aria-hidden="true"></div><div class="splash-frame" aria-hidden="true"><span class="splash-brandline"><span>LIMKOKWING UNIVERSITY OF CREATIVE TECHNOLOGY <em>·</em> SIERRA LEONE</span></span><span class="splash-rail">LEAP · INTERNSHIP MANAGEMENT SYSTEM</span><span class="splash-progress"><span></span></span></div><section id="splash-leap" class="splash-leap" aria-labelledby="splash-welcome"><div class="splash-leap-inner"><img class="splash-leap-logo" src="Image/Splashscreen_logo_transparent.png" alt="LEAP logo"><div class="splash-leap-copy"><h1 id="splash-welcome">Welcome to the Limkokwing Entrepreneurship Acceleration Platform</h1><p id="splash-loader" class="splash-loader" role="status"><span class="splash-spinner" aria-hidden="true"></span><span>Loading LEAP</span></p></div></div></section></div><button id="splash-skip" class="splash-skip" type="button" data-a="skipSplash">Skip intro</button></div></main>`;
   const skipButton = $('#splash-skip');
   if (skipButton) skipButton.focus();
   splashTimer = window.setTimeout(finishSplash, SPLASH_DURATION_MS);
-  playSplashAudio();
 }
 A.skipSplash = finishSplash;
-A.playSplashAudio = playSplashAudio;
 function landingReducedMotion() {
   return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
@@ -859,21 +789,6 @@ Object.assign(A, {
   tutorialNext() {
     tutorialStep = Math.min(TUTORIAL.length - 1, tutorialStep + 1);
     renderTutorial();
-  },
-  tutorialSpeak() {
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance)
-      return toast('Narrated audio is unavailable in this browser. Read the tutorial steps instead.', 'err');
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(
-      `${TUTORIAL[tutorialStep][0]}. ${TUTORIAL[tutorialStep][1]}`,
-    );
-    const voice = selectTutorialNarrationVoice();
-    utterance.lang = voice && voice.lang ? voice.lang : 'en-US';
-    utterance.voice = voice;
-    utterance.rate = 0.88;
-    utterance.pitch = 0.96;
-    utterance.volume = 0.9;
-    window.speechSynthesis.speak(utterance);
   },
   studentNumber(el) {
     const digits = el.value.replace(/\D/g, '').slice(0, 9);

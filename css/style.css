@@ -4017,7 +4017,7 @@ textarea:focus {
   width: 0;
   height: 100%;
   background: linear-gradient(90deg, #2f8f6a, #a9e6d6);
-  animation: splash-progress 7000ms linear forwards;
+  animation: splash-progress 4000ms linear forwards;
 }
 .splash-loader {
   display: inline-flex;
@@ -4137,50 +4137,6 @@ textarea:focus {
   outline: 2px solid #a9e6d6;
   outline-offset: 3px;
 }
-.splash-sound {
-  position: absolute;
-  z-index: 5;
-  top: auto;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(22px, env(safe-area-inset-bottom));
-  left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid rgba(169, 230, 214, 0.45);
-  border-radius: 999px;
-  background: rgba(10, 18, 14, 0.6);
-  color: #cdeee2;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  cursor: pointer;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
-}
-.splash-sound[hidden] {
-  display: none;
-}
-.splash-sound svg {
-  width: 16px;
-  height: 16px;
-}
-.splash-sound:hover {
-  border-color: #a9e6d6;
-  background: rgba(169, 230, 214, 0.14);
-  color: #f2f3ea;
-}
-.splash-sound:focus-visible {
-  outline: 2px solid #a9e6d6;
-  outline-offset: 3px;
-}
 @keyframes splash-rise {
   from {
     opacity: 0;
@@ -4229,13 +4185,6 @@ textarea:focus {
   .splash-skip {
     padding: 0 16px;
     font-size: 9.5px;
-  }
-  .splash-sound {
-    top: max(70px, calc(env(safe-area-inset-top) + 70px));
-    right: max(18px, env(safe-area-inset-right));
-    bottom: auto;
-    padding: 0 14px;
-    font-size: 9px;
   }
   .splash-leap-inner {
     padding: 64px 22px 76px;

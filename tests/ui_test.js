@@ -14,9 +14,9 @@ const submit=(sel,vals={},mode)=>{const f=$(sel);if(!f)throw new Error('no form 
 const click=sel=>{const e=$(sel);if(!e)throw new Error('no el '+sel);e.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true}));};
 w.addEventListener('load',async()=>{try{
 ok('initial entry shows only the LEAP platform logo and welcome',!$('#splash-university')&&!!$('#splash-leap')&&!$('#splash-leap').hasAttribute('aria-hidden')&&$('#splash-leap img').getAttribute('src')==='Image/Splashscreen_logo_transparent.png'&&$('#splash-leap img').getAttribute('alt')==='LEAP logo'&&$('#splash-welcome').textContent==='Welcome to the Limkokwing Entrepreneurship Acceleration Platform'&&$('#splash-skip').textContent==='Skip intro');
-ok('splash attaches the platform welcome audio with a sound fallback control',!!$('#splash-audio[src="Audio/welcome.wav"][preload="auto"]')&&!!$('#splash-sound[data-a=playSplashAudio]')&&!!$('#splash-loader.splash-loader .splash-spinner'));
+ok('splash no longer plays welcome audio and keeps the loader',!$('#splash-audio')&&!$('#splash-sound')&&!$('audio')&&!!$('#splash-loader.splash-loader .splash-spinner'));
 ok('splash initially focuses its keyboard-accessible skip button',d.activeElement===$('#splash-skip'));
-ok('splash schedules a seven-second redirect',ev('SPLASH_DURATION_MS')===7000&&ev('splashTimer !== null'));
+ok('splash schedules a four-second redirect',ev('SPLASH_DURATION_MS')===4000&&ev('splashTimer !== null'));
 click('#splash-skip');
 ok('Skip intro cancels the redirect and opens login',ev('splashTimer === null&&!splashActive')&&!$('#splash-screen')&&!!$('#login-email')&&d.activeElement===$('#login-email'));
 const originalSetTimeout=w.setTimeout,originalClearTimeout=w.clearTimeout;
@@ -24,7 +24,7 @@ const scheduledSplashTimers=[],clearedSplashTimers=[];
 w.setTimeout=(callback,delay)=>{const id=2468+scheduledSplashTimers.length;scheduledSplashTimers.push({callback,delay,id});return id;};
 w.clearTimeout=id=>{clearedSplashTimers.push(id);};
 ev('startSplashScreen()');
-ok('splash schedules its redirect within the exact seven-second duration',scheduledSplashTimers.map(timer=>timer.delay).join(',')==='7000');
+ok('splash schedules its redirect within the exact four-second duration',scheduledSplashTimers.map(timer=>timer.delay).join(',')==='4000');
 scheduledSplashTimers[0].callback();
 w.setTimeout=originalSetTimeout;w.clearTimeout=originalClearTimeout;
 ok('automatic splash redirect opens login and clears the timer',!$('#splash-screen')&&!!$('#login-email')&&clearedSplashTimers.length===1&&ev('splashTimer === null&&!splashActive'));
@@ -45,14 +45,14 @@ ok('landing header removes the monogram and text branding',!$('.landing-brand').
 ok('tutorial button follows the landing-page introduction',!!$('.auth-title + .tutorial-trigger')&&$('.tutorial-trigger').nextElementSibling.classList.contains('auth-footer'));
 ok('login footer stacks both supplied transparent logo assets and includes current year and working links',!!$('.auth-page > .site-footer img[src="Image/Badge_Transparent.png"][alt="LEAP logo"]')&&!!$('.site-footer-brand-logo + img.site-footer-brand-name[src="Image/Badge_name.png"][alt="Limkokwing Entrepreneurship Acceleration Platform, Sierra Leone"]')&&!$('.site-footer-brand-logo b')&&!$('.site-footer').textContent.includes('Manage internship applications, placements, and results')&&$('.site-footer').textContent.includes(String(new Date().getFullYear()))&&!!$('.site-footer a[href="#/about"]')&&!!$('.site-footer button[data-a=tutorial]'));
 ok('footer lists the verified campus contact without fake legal links',/Campus enquiries/.test($('.site-footer').textContent)&&/51 Regent Road/.test($('.site-footer').textContent)&&!!$('.site-footer a[href^="mailto:"]')&&!!$('.site-footer a[href^="tel:"]')&&!/Privacy Policy|Terms of Service/.test($('.site-footer').textContent)&&!!$('.site-footer button[data-a=landingTop]'));
-click('[data-a=tutorial]');ok('playable narrated tutorial opens',text().includes('Create a student account')&&text().includes('Narrate this step'));click('[data-a=tutorialNext]');ok('tutorial walks through internship steps',text().includes('Apply and confirm eligibility'));click('[data-a=close]');
+click('[data-a=tutorial]');ok('tutorial opens without audio',text().includes('Create a student account')&&!/Narrate this step|Play welcome audio/.test(text())&&!$('[data-a=tutorialSpeak]'));click('[data-a=tutorialNext]');ok('tutorial walks through internship steps',text().includes('Apply and confirm eligibility'));click('[data-a=close]');
 click('.site-footer button[data-a=tutorial]');ok('footer help opens the existing tutorial',text().includes('Create a student account'));click('[data-a=close]');
 go('#/about');ok('About LEAP is a working internal page with verified platform details',text().includes('Limkokwing Entrepreneurship Acceleration Platform')&&text().includes('browser-based prototype')&&!!$('.public-info .site-footer'));ok('splash does not reappear during normal page navigation',!$('#splash-screen'));
 ev(`(function(){location.hash='#/welcome';splashActive=true;finishSplash();return true;})()`);ok('splash preserves a public landing route instead of forcing login',w.location.hash==='#/welcome'&&!!$('.landing'));
 go('#/welcome');ok('public landing page renders the hero, sections and campus contact',text().includes('Build your future')&&!!$('.landing-hero img[src="Image/landing-hero.jpg"]')&&['landing-guide','landing-about','landing-campus','landing-team','landing-contact'].every(id=>!!d.getElementById(id))&&text().includes('51 Regent Road')&&!!$('.landing-form'));
 ok('landing page exposes public access routes and the shared footer',!!$('.landing a[href="#/register"]')&&!!$('.landing a[href="#/"]')&&!!$('.landing .site-footer')&&!!$('.landing-nav button[data-a=landingScroll]'));
 click('[data-a=toggleLandingNav]');ok('landing mobile navigation toggles and reports its state',$('#landing-nav').classList.contains('open')&&$('[data-a=toggleLandingNav]').getAttribute('aria-expanded')==='true');click('[data-a=toggleLandingNav]');
-click('.landing-video');ok('landing guide launches the six-step tutorial',text().includes('Create a student account')&&text().includes('Narrate this step'));click('[data-a=close]');
+click('.landing-video');ok('landing guide launches the six-step tutorial',text().includes('Create a student account')&&!$('[data-a=tutorialSpeak]'));click('[data-a=close]');
 $('#toast').innerHTML='';submit('.landing-form',{name:'Ada',email:'not-an-email',message:'Hello there'});ok('landing contact form rejects an invalid email',$('#toast').textContent.includes('valid email'));
 ok('landing scroll action handles a section target without error',ev(`(function(){A.landingScroll({dataset:{target:'landing-about'}});return true;})()`)===true);
 go('#/register');ok('responsive account registration page',!!$('.register-page .register-box')&&!!$('.auth-hero')&&!!$('.auth-page > .site-footer'));ok('Google registration option now lives on the create-account page',!!$('[data-a=googleRegister]')&&!$('[data-a=googleLogin]'));
