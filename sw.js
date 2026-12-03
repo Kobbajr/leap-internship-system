@@ -1,4 +1,4 @@
-const CACHE = 'leap-static-v4';
+const CACHE = 'leap-static-v5';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -20,17 +20,17 @@ const PRECACHE = [
   '/Image/Splashscreen_logo_transparent.png',
   '/Image/Badge_Transparent.png',
   '/Image/Badge_name.png',
-  '/Image/landing-hero.jpg',
+  '/Image/landing-hero.jpg?v=2',
   '/Image/landing-guide.jpg',
-  '/Image/landing-campus.jpg',
-  '/Image/founder-lim-kok-wing.jpg'
+  '/Image/landing-campus.jpg?v=2',
+  '/Image/founder-lim-kok-wing.jpg?v=2'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => Promise.allSettled(PRECACHE.map((path) => cache.add(path))))
+      .then((cache) => Promise.allSettled(PRECACHE.map((path) => cache.add(new Request(path, { cache: 'reload' })))))
       .then(() => self.skipWaiting())
   );
 });

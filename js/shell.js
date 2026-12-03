@@ -411,7 +411,7 @@ function landingPage() {
 <p class="landing-hero-note">Already registered? <a href="#/login">Sign in to your workspace</a>.</p>
 </div>
 <figure class="landing-hero-figure">
-<img src="Image/landing-hero.jpg" width="1600" height="1199" alt="Students attending a class in a lecture hall at the Limkokwing campus in Freetown" fetchpriority="high">
+<img src="Image/landing-hero.jpg?v=2" width="1600" height="1199" alt="Students attending a class in a lecture hall at the Limkokwing campus in Freetown" fetchpriority="high">
 <span class="landing-photo-tag">Freetown · Sierra Leone</span>
 <figcaption class="landing-hero-caption"><span>Student life</span><strong>Learning in motion</strong><small>Limkokwing University · Sierra Leone</small></figcaption>
 </figure>
@@ -458,7 +458,7 @@ function landingPage() {
 <section id="landing-about" class="landing-wrap landing-about">
 <aside class="landing-founder" aria-label="Founder of Limkokwing University">
 <figure class="landing-founder-media">
-<img src="Image/founder-lim-kok-wing.jpg" width="1000" height="500" alt="Tan Sri Dato' Sri Paduka Lim Kok Wing smiling">
+<img src="Image/founder-lim-kok-wing.jpg?v=2" width="1000" height="500" alt="Tan Sri Dato' Sri Paduka Lim Kok Wing smiling">
 <div class="landing-founder-top"><img src="Image/Badge_Transparent.png" alt="" aria-hidden="true"><span>Est. 1991</span></div>
 <div class="landing-founder-year" aria-hidden="true">1991</div>
 </figure>
@@ -476,7 +476,7 @@ function landingPage() {
 <section id="landing-campus" class="landing-wrap landing-campus">
 <div class="landing-campus-card">
 <figure class="landing-campus-media">
-<img src="Image/landing-campus.jpg" width="1200" height="800" alt="Limkokwing University campus building with its branded facade in Freetown" loading="lazy">
+<img src="Image/landing-campus.jpg?v=2" width="1200" height="800" alt="Limkokwing University campus building with its branded facade in Freetown" loading="lazy">
 <figcaption>Hill Station · Freetown</figcaption>
 </figure>
 <div class="landing-campus-copy">
