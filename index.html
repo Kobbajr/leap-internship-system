@@ -51,15 +51,15 @@
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
             var hadController = !!navigator.serviceWorker.controller;
             var reloadingForUpdate = false;
-            navigator.serviceWorker.addEventListener('controllerchange', function () {
+            navigator.serviceWorker.addEventListener('controllerchange', function() {
                 if (!hadController || reloadingForUpdate) return;
                 reloadingForUpdate = true;
                 location.reload();
             });
-            window.addEventListener('load', function () {
-                navigator.serviceWorker.register('/sw.js').then(function (reg) {
-                    reg.update().catch(function () {});
-                }).catch(function () {});
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js').then(function(reg) {
+                    reg.update().catch(function() {});
+                }).catch(function() {});
             });
         }
     </script>

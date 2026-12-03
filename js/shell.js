@@ -430,7 +430,7 @@ function landingPage() {
 <h1 id="landing-title">Build your future <em>with LEAP.</em></h1>
 <p class="landing-hero-lead">LEAP brings students, academic supervisors and host organisations into one workspace — from your first application to a verified internship result.</p>
 <div class="landing-hero-actions">
-<button class="landing-btn landing-btn-primary" type="button" data-a="tutorial">${ico('play')}Watch the LEAP tutorial</button>
+<button class="landing-btn landing-btn-primary" type="button" data-a="playGuide">${ico('play')}Watch the LEAP tutorial</button>
 <button class="landing-btn landing-btn-ghost" type="button" data-a="landingScroll" data-target="landing-about">Discover our story<span aria-hidden="true">→</span></button>
 </div>
 <p class="landing-hero-note">Already registered? <a href="#/login">Sign in to your workspace</a>.</p>
@@ -464,11 +464,10 @@ function landingPage() {
 <h2>Your LEAP guide.</h2>
 <p>A short introduction to how the programme works — six steps from creating your account to collecting a verified result.</p>
 </div>
-<button class="landing-video" type="button" data-a="tutorial" aria-label="Play the six-step LEAP guide">
+<button class="landing-video" type="button" data-a="playGuide" aria-label="Play the LEAP guide video">
 <img src="Image/landing-guide.jpg" width="1536" height="1024" alt="Illustrative photograph of a supervisor and a student reviewing an internship log book" loading="lazy">
 <span class="landing-video-shade" aria-hidden="true"></span>
-<span class="landing-video-play">${ico('play')}<span>Play the 6-step guide</span></span>
-<span class="landing-video-meta"><span>LEAP tutorial</span><span>6 steps · read or listen</span></span>
+<span class="landing-video-play">${ico('play')}<span>Watch the LEAP guide</span></span>
 </button>
 <ol class="landing-steps">
 <li><b>01</b><span>Create your account</span></li>
@@ -496,6 +495,9 @@ function landingPage() {
 <p>Today it teaches more than 30,000 students from over 150 countries, with campuses across Asia, Africa and Europe. In March 2017, Freetown became home to Sierra Leone's first foreign university.</p>
 <p>LEAP is the internship layer of that campus: eligibility, placements, supervision, assessment and verified results in one system.</p>
 <div class="landing-about-facts"><div><b>1991</b><span>Founded</span></div><div><b>150+</b><span>Countries</span></div><div><b>2017</b><span>Freetown campus</span></div></div>
+<div class="landing-about-note"><p class="landing-about-note-lead">LEAP helps students make progress with confidence.</p>
+<p>Every student learns in their own way and at their own pace. LEAP is designed to make learning clearer and more encouraging by helping students understand what they know, identify what they can work on next, and recognize the progress they make along the way.</p>
+<p>With clear goals and useful learning support, students can build knowledge, strengthen good study habits, and take a more active role in their education. LEAP’s aim is simple: to help every student keep moving forward, one step at a time.</p></div>
 </div>
 </section>
 <section id="landing-campus" class="landing-wrap landing-campus">
@@ -681,6 +683,24 @@ function scrollToLandingTarget(id) {
 A.landingScroll = (el) => {
   closeLandingNav();
   scrollToLandingTarget(el.dataset.target);
+};
+A.playGuide = (el) => {
+  const box = (el && el.closest && el.closest('.landing-video')) || document.querySelector('.landing-video');
+  if (!box) return;
+  if (!box.querySelector('iframe')) {
+    const frame = document.createElement('iframe');
+    frame.className = 'landing-video-frame';
+    frame.src = 'https://www.youtube-nocookie.com/embed/plOn7aZTK00?autoplay=1&rel=0&playsinline=1';
+    frame.title = 'LEAP guide video';
+    frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+    frame.setAttribute('allowfullscreen', '');
+    box.replaceChildren(frame);
+    box.removeAttribute('aria-label');
+  }
+  if (typeof box.scrollIntoView === 'function') {
+    box.scrollIntoView({ behavior: landingReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+  }
+  box.focus();
 };
 A.toggleLandingNav = (el) => {
   const nav = $('#landing-nav'),
