@@ -4104,39 +4104,6 @@ textarea:focus {
   text-wrap: balance;
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.45);
 }
-.splash-skip {
-  position: absolute;
-  z-index: 5;
-  top: max(18px, env(safe-area-inset-top));
-  right: max(18px, env(safe-area-inset-right));
-  min-height: 44px;
-  padding: 0 20px;
-  border: 1px solid rgba(240, 244, 233, 0.42);
-  border-radius: 999px;
-  background: rgba(10, 18, 14, 0.55);
-  color: #f2f3ea;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  cursor: pointer;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
-}
-.splash-skip:hover {
-  border-color: #f2eee4;
-  background: #f2eee4;
-  color: #142019;
-}
-.splash-skip:focus-visible {
-  outline: 2px solid #a9e6d6;
-  outline-offset: 3px;
-}
 @keyframes splash-rise {
   from {
     opacity: 0;
@@ -4181,10 +4148,6 @@ textarea:focus {
   }
   .splash-frame::before {
     inset: 10px;
-  }
-  .splash-skip {
-    padding: 0 16px;
-    font-size: 9.5px;
   }
   .splash-leap-inner {
     padding: 64px 22px 76px;

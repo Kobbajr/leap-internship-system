@@ -21,6 +21,29 @@ const LEAP_CAMPUS_EMAIL = 'musa.kayeskamara@limkokwing.edu.sl';
 const LEAP_CAMPUS_ADDRESS = '51 Regent Road, Hill Station, Freetown, Sierra Leone';
 const LEAP_CAMPUS_MAP =
   'https://www.google.com/maps/search/?api=1&query=51+Regent+Road+Hill+Station+Freetown+Sierra+Leone';
+const FACULTY_PROGRAMMES = [
+  ['Department Of Information & Communication Technology', [
+    'Bachelor of Science (Hons) in Business Information Technology',
+    'Bachelor of Science (Hons) in Information & Communication Technology',
+    'Bachelor of Science (Hons) Information Technology',
+    'Bachelor of Science (Hons) Software Engineering with Multimedia',
+    'Diploma in Information Technology',
+  ]],
+  ['Department Of Business Management & Globalization', [
+    'Bachelor of Business (Hons) in International Business',
+    'Diploma in International Business',
+  ]],
+  ['Department Of Communication, Media & Broadcasting', [
+    'Bachelor of Arts (Hons) in Broadcasting And Journalism',
+    'Diploma in Multimedia Advertising And Broadcasting',
+    'Bachelor of Arts (Hons) in Professional Communication',
+  ]],
+  ['Department Of Architecture & Built Environment/ Department Of Design Innovation', [
+    'Bachelor of Arts (Hons) in Interior Architecture',
+    'Diploma in Architectural Technology',
+    'Diploma in Graphic Design Technology',
+  ]],
+];
 const TUTORIAL = [
   ['Create a student account', 'Student accounts are for Limkokwing students only, registered with a 9-digit university number: 90500 plus the last 4 digits of the student ID. Diploma internships are taken in semester 4; Degree internships are taken in semester 6 or 8.'],
   ['Apply and confirm eligibility', 'Submit your internship application with a CV and transcript. LEAP checks semester, earned credits, fee clearance, academic standing and existing placements before review.'],
@@ -208,10 +231,12 @@ async function registerGoogleAccount(f, role) {
     if (role === 'student') {
       const name = V(f, 'name').trim(),
         studentNumber = V(f, 'no').trim(),
+        faculty = V(f, 'faculty'),
         programme = V(f, 'prog').trim(),
         internshipType = V(f, 'internshipType'),
         semester = +V(f, 'semester');
-      if (!name || !programme) return toast('Enter your full name and programme of study.', 'err');
+      if (!name || !faculty || !programme)
+        return toast('Enter your full name, faculty/department and programme of study.', 'err');
       if (!/^90500\d{4}$/.test(studentNumber))
         return toast('Enter your Limkokwing number as 90500 followed by the last 4 digits of your student ID (9 digits in total).', 'err');
       if (!['Diploma', 'Degree'].includes(internshipType))
@@ -221,7 +246,7 @@ async function registerGoogleAccount(f, role) {
         (internshipType === 'Degree' && ![6, 8].includes(semester))
       )
         return toast('Choose semester 4 for Diploma, or semester 6 or 8 for Degree.', 'err');
-      await api.registerSelf({ role: 'student', name, studentNumber, programme, internshipType, semester });
+      await api.registerSelf({ role: 'student', name, studentNumber, faculty, programme, internshipType, semester });
     } else if (role === 'coordinator') {
       const name = V(f, 'coordinatorName').trim(),
         phone = V(f, 'coordinatorPhone').trim(),
@@ -629,12 +654,9 @@ function startSplashScreen() {
   const app = $('#app');
   if (!app || splashActive) return;
   splashActive = true;
-  app.innerHTML = `<main id="splash-screen" class="splash-screen" aria-label="Welcome to LEAP"><div class="splash-content"><div class="splash-stage"><div class="splash-scrim" aria-hidden="true"></div><div class="splash-frame" aria-hidden="true"><span class="splash-brandline"><span>LIMKOKWING UNIVERSITY OF CREATIVE TECHNOLOGY <em>·</em> SIERRA LEONE</span></span><span class="splash-rail">LEAP · INTERNSHIP MANAGEMENT SYSTEM</span><span class="splash-progress"><span></span></span></div><section id="splash-leap" class="splash-leap" aria-labelledby="splash-welcome"><div class="splash-leap-inner"><img class="splash-leap-logo" src="Image/Splashscreen_logo_transparent.png" alt="LEAP logo"><div class="splash-leap-copy"><h1 id="splash-welcome">Welcome to the Limkokwing Entrepreneurship Acceleration Platform</h1><p id="splash-loader" class="splash-loader" role="status"><span class="splash-spinner" aria-hidden="true"></span><span>Loading LEAP</span></p></div></div></section></div><button id="splash-skip" class="splash-skip" type="button" data-a="skipSplash">Skip intro</button></div></main>`;
-  const skipButton = $('#splash-skip');
-  if (skipButton) skipButton.focus();
+  app.innerHTML = `<main id="splash-screen" class="splash-screen" aria-label="Welcome to LEAP"><div class="splash-content"><div class="splash-stage"><div class="splash-scrim" aria-hidden="true"></div><div class="splash-frame" aria-hidden="true"><span class="splash-brandline"><span>LIMKOKWING UNIVERSITY OF CREATIVE TECHNOLOGY <em>·</em> SIERRA LEONE</span></span><span class="splash-rail">LEAP · INTERNSHIP MANAGEMENT SYSTEM</span><span class="splash-progress"><span></span></span></div><section id="splash-leap" class="splash-leap" aria-labelledby="splash-welcome"><div class="splash-leap-inner"><img class="splash-leap-logo" src="Image/Splashscreen_logo_transparent.png" alt="LEAP logo"><div class="splash-leap-copy"><h1 id="splash-welcome">Welcome to the Limkokwing Entrepreneurship Acceleration Platform</h1><p id="splash-loader" class="splash-loader" role="status"><span class="splash-spinner" aria-hidden="true"></span><span>Loading LEAP</span></p></div></div></section></div></div></main>`;
   splashTimer = window.setTimeout(finishSplash, SPLASH_DURATION_MS);
 }
-A.skipSplash = finishSplash;
 function landingReducedMotion() {
   return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
@@ -734,7 +756,8 @@ ${ssoUser ? `<div class="register-sso register-field-wide">${ico('shield')}<div>
 ${rolePanel('student', `<div class="register-student-notice register-field-wide">${ico('shield')}<p><b>Limkokwing students only.</b> Student accounts are for Limkokwing University of Creative Technology students. Your university number is <b>90500</b> followed by the last 4 digits of your student ID — 9 digits in total.</p></div>
 <div class="register-field"><label for="register-name">Full name *</label><input id="register-name" name="name" autocomplete="name" ${nameAttrs} required></div><div class="register-field"><label for="register-email">Email address *</label><input id="register-email" name="email" type="email" autocomplete="email" ${emailAttrs} required></div>
 <div class="register-field"><label for="register-no">Limkokwing university number *</label><input id="register-no" name="no" type="text" inputmode="numeric" pattern="90500[0-9]{4}" minlength="9" maxlength="9" title="Enter 90500 followed by the last 4 digits of your student ID" aria-describedby="register-no-hint" data-input="studentNumber" required><p class="register-field-hint" id="register-no-hint">90500 + the last 4 digits of your student ID (for example 905001234).</p></div>
-<div class="register-field"><label for="register-prog">Programme of study *</label><input id="register-prog" name="prog" required></div><div class="register-field"><label for="internshipType">Programme type *</label><select id="internshipType" name="internshipType" data-change="internshipTypeChanged" required><option value="" selected disabled>Select type</option><option value="Diploma">Diploma</option><option value="Degree">Degree</option></select></div>
+<div class="register-field"><label for="register-faculty">Faculty/Department *</label><select id="register-faculty" name="faculty" data-change="facultyChanged" required><option value="" selected disabled>Select faculty/department</option>${FACULTY_PROGRAMMES.map(([name]) => `<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select></div>
+<div class="register-field"><label for="register-prog">Programme of study *</label><select id="register-prog" name="prog" data-change="programmeChanged" required disabled><option value="" selected disabled>Select faculty first</option></select></div><div class="register-field"><label for="internshipType">Programme type *</label><select id="internshipType" name="internshipType" data-change="internshipTypeChanged" required><option value="" selected disabled>Select type</option><option value="Diploma">Diploma</option><option value="Degree">Degree</option></select></div>
 <div class="register-field"><label for="register-semester">Internship semester *</label><select id="register-semester" name="semester" required disabled><option value="" selected disabled>Choose programme type first</option></select></div>
 ${studentPasswords}`)}
 ${rolePanel('coordinator', `${field('coordinatorName', 'Full name')}${field('coordinatorEmail', 'Official Limkokwing email', 'email', true, emailAttrs)}${field('coordinatorStaffId', 'Staff ID')}${field('coordinatorPhone', 'Phone number', 'tel')}${field('coordinatorFacultyDepartment', 'Faculty or department')}${field('coordinatorJobTitle', 'Job title')}${coordinatorPasswords}${area('accessScope', 'Access scope (optional)', 'Faculties or programmes this coordinator manages')}<p class="register-note register-field-wide">Placements, accounts and student assignments are managed from the coordinator dashboard.</p>`)}
@@ -822,7 +845,10 @@ Object.assign(A, {
       submit.textContent = copy[3];
       submit.disabled = false;
     }
-    if (role === 'student') A.internshipTypeChanged(form.elements.internshipType);
+    if (role === 'student') {
+      A.internshipTypeChanged(form.elements.internshipType);
+      form.elements.prog.disabled = !form.elements.faculty.value;
+    }
     if (role === 'host') A.registerHostModeChanged(form.elements.organizationMode);
   },
   registerHostModeChanged(el) {
@@ -839,6 +865,31 @@ Object.assign(A, {
       control.disabled = !isNew;
     });
     newHostSelect.disabled = isNew;
+  },
+  facultyChanged(el) {
+    const form = el.form;
+    if (!form) return;
+    const programmes = FACULTY_PROGRAMMES.find(([name]) => name === el.value)?.[1] || [],
+      prog = form.elements.prog;
+    if (!prog) return;
+    prog.innerHTML = `<option value="" selected disabled>${programmes.length ? 'Select programme' : 'Select faculty first'}</option>${programmes.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('')}`;
+    prog.disabled = !programmes.length;
+    const type = form.elements.internshipType;
+    if (type) {
+      type.value = '';
+      A.internshipTypeChanged(type);
+    }
+  },
+  programmeChanged(el) {
+    const form = el.form;
+    if (!form) return;
+    const type = form.elements.internshipType;
+    if (!type) return;
+    const next = /^Diploma/i.test(el.value) ? 'Diploma' : 'Degree';
+    if (el.value && type.value !== next) {
+      type.value = next;
+      A.internshipTypeChanged(type);
+    }
   },
   internshipTypeChanged(el) {
     const semester = document.getElementById('register-semester');
@@ -973,10 +1024,11 @@ Object.assign(A, {
         studentNumber = V(f, 'no').trim(),
         internshipType = V(f, 'internshipType'),
         semester = +V(f, 'semester'),
+        faculty = V(f, 'faculty'),
         programme = V(f, 'prog').trim(),
         password = f.elements.pw.value;
-      if (!name || !emailValid(email) || !programme)
-        return toast('Complete your name, valid email address and programme of study.', 'err');
+      if (!name || !emailValid(email) || !faculty || !programme)
+        return toast('Complete your name, valid email address, faculty/department and programme of study.', 'err');
       if (!/^90500\d{4}$/.test(studentNumber))
         return toast('Enter your Limkokwing number as 90500 followed by the last 4 digits of your student ID (9 digits in total).', 'err');
       if (!['Diploma', 'Degree'].includes(internshipType))
@@ -998,6 +1050,7 @@ Object.assign(A, {
         pw: password,
         status: 'active',
         no: studentNumber,
+        faculty,
         prog: programme,
         semester,
         internshipType,
