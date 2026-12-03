@@ -464,11 +464,9 @@ function landingPage() {
 <h2>Your LEAP guide.</h2>
 <p>A short introduction to how the programme works — six steps from creating your account to collecting a verified result.</p>
 </div>
-<button class="landing-video" type="button" data-a="playGuide" aria-label="Play the LEAP guide video">
-<img src="Image/landing-guide.jpg" width="1536" height="1024" alt="Illustrative photograph of a supervisor and a student reviewing an internship log book" loading="lazy">
-<span class="landing-video-shade" aria-hidden="true"></span>
-<span class="landing-video-play">${ico('play')}<span>Watch the LEAP guide</span></span>
-</button>
+<div class="landing-video">
+<iframe class="landing-video-frame" src="https://www.youtube-nocookie.com/embed/plOn7aZTK00?autoplay=1&mute=1&loop=1&playlist=plOn7aZTK00&rel=0&playsinline=1" title="LEAP guide video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+</div>
 <ol class="landing-steps">
 <li><b>01</b><span>Create your account</span></li>
 <li><b>02</b><span>Apply &amp; confirm eligibility</span></li>

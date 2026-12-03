@@ -5066,7 +5066,6 @@ textarea:focus {
   border-radius: 22px;
   background: #0a1c14;
   color: #fff;
-  cursor: pointer;
   box-shadow: 0 50px 90px -50px rgba(0, 0, 0, 0.75);
 }
 .landing-video:focus-visible {
@@ -5079,51 +5078,6 @@ textarea:focus {
   width: 100%;
   height: 100%;
   border: 0;
-}
-.landing-video img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.62;
-  filter: saturate(0.85) contrast(1.02);
-  transition: opacity 0.4s, transform 0.6s;
-}
-.landing-video:hover img {
-  opacity: 0.72;
-  transform: scale(1.02);
-}
-.landing-video-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(7, 22, 16, 0.05), rgba(7, 22, 16, 0.62));
-}
-.landing-video-play {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  color: #f6f2e7;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-.landing-video-play svg {
-  width: 82px;
-  height: 82px;
-  padding: 25px;
-  border-radius: 50%;
-  background: #f6f2e7;
-  color: var(--accent-2);
-  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.6);
-  transition: transform 0.25s;
-}
-.landing-video:hover .landing-video-play svg {
-  transform: scale(1.06);
 }
 .landing-steps {
   display: grid;
@@ -5790,11 +5744,6 @@ textarea:focus {
   }
   .landing-stat:first-child {
     border-top: 0;
-  }
-  .landing-video-play svg {
-    width: 64px;
-    height: 64px;
-    padding: 19px;
   }
   .landing-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
