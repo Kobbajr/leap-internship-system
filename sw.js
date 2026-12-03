@@ -1,4 +1,4 @@
-const CACHE = 'leap-static-v2';
+const CACHE = 'leap-static-v3';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -22,7 +22,8 @@ const PRECACHE = [
   '/Image/Badge_name.png',
   '/Image/landing-hero.jpg',
   '/Image/landing-guide.jpg',
-  '/Image/landing-campus.jpg'
+  '/Image/landing-campus.jpg',
+  '/Image/founder-lim-kok-wing.jpg'
 ];
 
 self.addEventListener('install', (event) => {
