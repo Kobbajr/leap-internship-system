@@ -476,7 +476,7 @@ function landingPage() {
 <section id="landing-campus" class="landing-wrap landing-campus">
 <div class="landing-campus-card">
 <figure class="landing-campus-media">
-<img src="Image/landing-campus.jpg" width="1536" height="1024" alt="Illustrative photograph of a contemporary university campus courtyard with palm trees in Freetown" loading="lazy">
+<img src="Image/landing-campus.jpg" width="1200" height="800" alt="Limkokwing University campus building with its branded facade in Freetown" loading="lazy">
 <figcaption>Hill Station · Freetown</figcaption>
 </figure>
 <div class="landing-campus-copy">
