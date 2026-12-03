@@ -4739,7 +4739,7 @@ textarea:focus {
   align-items: center;
   gap: 8px;
 }
-.landing-login {
+.landing-header-ghost {
   padding: 9px 14px;
   border-radius: 999px;
   color: var(--accent);
@@ -4747,11 +4747,11 @@ textarea:focus {
   font-weight: 600;
   transition: background 0.2s;
 }
-.landing-login:hover {
+.landing-header-ghost:hover {
   background: var(--accent-soft);
   color: var(--accent-2);
 }
-.landing-signup {
+.landing-header-cta {
   padding: 10px 16px;
   border-radius: 999px;
   background: var(--accent-2);
@@ -4761,7 +4761,7 @@ textarea:focus {
   box-shadow: 0 12px 24px -16px rgba(18, 63, 48, 0.9);
   transition: background 0.2s, transform 0.2s;
 }
-.landing-signup:hover {
+.landing-header-cta:hover {
   background: var(--accent);
   color: #fbf8ef;
   transform: translateY(-1px);
@@ -5667,7 +5667,7 @@ textarea:focus {
   }
 }
 @media (max-width: 1120px) {
-  .landing-signup {
+  .landing-header-ghost {
     display: none;
   }
 }
@@ -5760,8 +5760,8 @@ textarea:focus {
     width: 34px;
     height: 34px;
   }
-  .landing-login {
-    padding: 9px 10px;
+  .landing-header-cta {
+    padding: 9px 14px;
   }
   .landing-nav {
     top: 70px;

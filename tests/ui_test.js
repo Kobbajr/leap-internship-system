@@ -18,7 +18,7 @@ ok('splash no longer plays welcome audio and keeps the loader',!$('#splash-audio
 ok('splash initially focuses its keyboard-accessible skip button',d.activeElement===$('#splash-skip'));
 ok('splash schedules a four-second redirect',ev('SPLASH_DURATION_MS')===4000&&ev('splashTimer !== null'));
 click('#splash-skip');
-ok('Skip intro cancels the redirect and opens login',ev('splashTimer === null&&!splashActive')&&!$('#splash-screen')&&!!$('#login-email')&&d.activeElement===$('#login-email'));
+ok('Skip intro cancels the redirect and opens the landing page',ev('splashTimer === null&&!splashActive')&&!$('#splash-screen')&&w.location.hash==='#/welcome'&&!!$('.landing'));
 const originalSetTimeout=w.setTimeout,originalClearTimeout=w.clearTimeout;
 const scheduledSplashTimers=[],clearedSplashTimers=[];
 w.setTimeout=(callback,delay)=>{const id=2468+scheduledSplashTimers.length;scheduledSplashTimers.push({callback,delay,id});return id;};
@@ -27,7 +27,8 @@ ev('startSplashScreen()');
 ok('splash schedules its redirect within the exact four-second duration',scheduledSplashTimers.map(timer=>timer.delay).join(',')==='4000');
 scheduledSplashTimers[0].callback();
 w.setTimeout=originalSetTimeout;w.clearTimeout=originalClearTimeout;
-ok('automatic splash redirect opens login and clears the timer',!$('#splash-screen')&&!!$('#login-email')&&clearedSplashTimers.length===1&&ev('splashTimer === null&&!splashActive'));
+ok('automatic splash redirect opens the landing page and clears the timer',!$('#splash-screen')&&!!$('.landing')&&clearedSplashTimers.length===1&&ev('splashTimer === null&&!splashActive'));
+go('#/login');
 // 1 login page + form login
 ok('login page',text().includes('Welcome back'));
 ok('login email validation retained',!!$('form[data-submit=login] input[name=email][required]'));
@@ -50,7 +51,9 @@ click('.site-footer button[data-a=tutorial]');ok('footer help opens the existing
 go('#/about');ok('About LEAP is a working internal page with verified platform details',text().includes('Limkokwing Entrepreneurship Acceleration Platform')&&text().includes('browser-based prototype')&&!!$('.public-info .site-footer'));ok('splash does not reappear during normal page navigation',!$('#splash-screen'));
 ev(`(function(){location.hash='#/welcome';splashActive=true;finishSplash();return true;})()`);ok('splash preserves a public landing route instead of forcing login',w.location.hash==='#/welcome'&&!!$('.landing'));
 go('#/welcome');ok('public landing page renders the hero, sections and campus contact',text().includes('Build your future')&&!!$('.landing-hero img[src="Image/landing-hero.jpg"]')&&['landing-guide','landing-about','landing-campus','landing-team','landing-contact'].every(id=>!!d.getElementById(id))&&text().includes('51 Regent Road')&&!!$('.landing-form'));
-ok('landing page exposes public access routes and the shared footer',!!$('.landing a[href="#/register"]')&&!!$('.landing a[href="#/"]')&&!!$('.landing .site-footer')&&!!$('.landing-nav button[data-a=landingScroll]'));
+ok('landing page exposes public access routes and the shared footer',!!$('.landing a[href="#/register"]')&&!!$('.landing a[href="#/login"]')&&!!$('.landing .site-footer')&&!!$('.landing-nav button[data-a=landingScroll]'));
+ok('landing header puts Log in where the primary button was',$('.landing-header-cta').textContent.trim()==='Log in'&&$('.landing-header-cta').getAttribute('href')==='#/login'&&$('.landing-header-ghost').textContent.trim()==='Create account'&&$('.landing-header-ghost').getAttribute('href')==='#/register');
+go('#/');ok('root route opens the landing page by default',!!$('.landing')&&!!$('.landing-hero')&&w.location.hash==='#/');go('#/welcome');
 click('[data-a=toggleLandingNav]');ok('landing mobile navigation toggles and reports its state',$('#landing-nav').classList.contains('open')&&$('[data-a=toggleLandingNav]').getAttribute('aria-expanded')==='true');click('[data-a=toggleLandingNav]');
 click('.landing-video');ok('landing guide launches the six-step tutorial',text().includes('Create a student account')&&!$('[data-a=tutorialSpeak]'));click('[data-a=close]');
 $('#toast').innerHTML='';submit('.landing-form',{name:'Ada',email:'not-an-email',message:'Hello there'});ok('landing contact form rejects an invalid email',$('#toast').textContent.includes('valid email'));
@@ -122,9 +125,9 @@ staffRequestForm.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:tru
 ok('multiple host applicants can request access to the same organisation',ev(`S.accountRequests.filter(r=>r.role==='host'&&r.hostId===1).length`)===2);
 const eligibilityChecks=ev(`(()=>{const u={...U(10),id:999,internshipType:'Diploma',semester:4,credits:80,fees:true,academicIssues:false,gradeEligible:true};return {eligible:eligibility(u).every(x=>x.ok),feeBlocked:!eligibility({...u,fees:false}).every(x=>x.ok),academicBlocked:!eligibility({...u,academicIssues:true}).every(x=>x.ok),gradeBlocked:!eligibility({...u,gradeEligible:false}).every(x=>x.ok)}})()`);
 ok('application eligibility enforces fees, academic standing and grades',eligibilityChecks.eligible&&eligibilityChecks.feeBlocked&&eligibilityChecks.academicBlocked&&eligibilityChecks.gradeBlocked);
-go('#/');ok('demo login dropdown has four accounts',$('#demo-account')&&Array.from($('#demo-account').options).filter(o=>o.value).length===4);
+go('#/login');ok('demo login dropdown has four accounts',$('#demo-account')&&Array.from($('#demo-account').options).filter(o=>o.value).length===4);
 ok('one coordinator/management demo account',Array.from($('#demo-account').options).filter(o=>o.textContent.includes('LEAP Coordinator/Management')).length===1);
-for(const email of ['student1@leap.test','admin@leap.test','supervisor1@leap.test','host3@leap.test']){$('#demo-account').value=email;$('#demo-account').dispatchEvent(new w.Event('change',{bubbles:true}));ok('demo dropdown logs in '+email,ev('ME&&ME.email')===email);ev('ME=null');go('#/');}
+for(const email of ['student1@leap.test','admin@leap.test','supervisor1@leap.test','host3@leap.test']){$('#demo-account').value=email;$('#demo-account').dispatchEvent(new w.Event('change',{bubbles:true}));ok('demo dropdown logs in '+email,ev('ME&&ME.email')===email);ev('ME=null');go('#/login');}
 submit('form[data-submit=login]',{email:'student1@leap.test',password:'wrong'});ok('bad login rejected',!ev('ME'));
 submit('form[data-submit=login]',{email:'student1@leap.test',password:'Password@123'});ok('login works',ev('ME&&ME.email')==='student1@leap.test');
 const oldLiveConfig=w.LEAP_SUPABASE_CONFIG,oldLiveAuth=w.LEAP_SUPABASE_AUTH,oldLiveBridge=w.LEAP_SUPABASE;
@@ -132,11 +135,11 @@ let liveSignIns=0;
 w.LEAP_SUPABASE_CONFIG={url:'https://leap-live.test',anonKey:'publishable-test-key',getAccessToken:async()=>'token'};
 w.LEAP_SUPABASE_AUTH={signIn:async()=>{liveSignIns++;return{}},signOut:async()=>{},accessToken:async()=>'token'};
 w.LEAP_SUPABASE={myProfile:async()=>[{id:'profile-live-1',email:'live.student@limkokwing.test',role:'student',status:'active',display_name:'Live Student',student_number:'905009999',programme:'BSc Software Engineering',internship_type:'Degree',semester:6,credits_earned:72,fees_cleared:true,academic_issues:false,grade_eligible:true,host_org_id:null}],hostOrganization:async()=>[]};
-ev('ME=null');go('#/');
+ev('ME=null');go('#/login');
 submit('form[data-submit=login]',{email:'student1@leap.test',password:'Password@123'});
 await new Promise(resolve=>w.setTimeout(resolve,10));
 ok('local demo accounts still sign in without using the live bridge',ev('ME&&ME.email')==='student1@leap.test'&&liveSignIns===0);
-ev('ME=null');go('#/');
+ev('ME=null');go('#/login');
 submit('form[data-submit=login]',{email:'live.student@limkokwing.test',password:'Password@123'});
 await new Promise(resolve=>w.setTimeout(resolve,10));
 ok('live Supabase account signs in and mirrors its profile locally',ev(`ME&&ME.profileId==='profile-live-1'&&ME.role==='student'&&ME.email==='live.student@limkokwing.test'&&S.users.some(u=>u.profileId==='profile-live-1'&&u.name==='Live Student'&&u.no==='905009999')`)&&liveSignIns===1);

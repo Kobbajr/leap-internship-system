@@ -290,7 +290,7 @@ async function finishGoogleRequest() {
   GOOGLE_REG = null;
   await window.LEAP_SUPABASE_AUTH.signOut().catch(() => {});
   toast('Request submitted. A coordinator must verify and approve it before access is granted.', 'ok');
-  go('/');
+  go('/login');
   render();
 }
 const P = {},
@@ -369,7 +369,7 @@ const go = (p) => {
   location.hash = '#' + p;
 };
 function siteFooter() {
-  const accessHome = ME ? `#/${ME.role}/dashboard` : '#/';
+  const accessHome = ME ? `#/${ME.role}/dashboard` : '#/login';
   return `<footer class="site-footer"><div class="site-footer-inner">
 <div class="site-footer-top"><div class="site-footer-intro"><span class="site-footer-eyebrow">LEAP · Internship management system</span><h2 class="site-footer-title">Supporting the internship journey.</h2><p class="site-footer-lead">Placements, weekly log books, reports and verified results — one workspace for Limkokwing University of Creative Technology, Sierra Leone.</p></div><button type="button" class="site-footer-cta" data-a="tutorial">${ico('play')}<span>Internship process tutorial</span></button></div>
 <div class="site-footer-grid">
@@ -392,10 +392,10 @@ function landingPage() {
 <button type="button" data-a="landingScroll" data-target="landing-guide">LEAP Guide</button>
 <button type="button" data-a="landingScroll" data-target="landing-team">Our Team</button>
 <button type="button" data-a="landingScroll" data-target="landing-contact">Contact Us</button>
-<a class="landing-nav-auth" href="#/">Log in</a>
+<a class="landing-nav-auth" href="#/login">Log in</a>
 <a class="landing-nav-auth" href="#/register">Create account</a>
 </nav>
-<div class="landing-header-actions"><a class="landing-login" href="#/">Log in</a><a class="landing-signup" href="#/register">Create account</a><button class="landing-burger" type="button" data-a="toggleLandingNav" aria-expanded="false" aria-controls="landing-nav" aria-label="Open menu">${ico('menu')}</button></div>
+<div class="landing-header-actions"><a class="landing-header-ghost" href="#/register">Create account</a><a class="landing-header-cta" href="#/login">Log in</a><button class="landing-burger" type="button" data-a="toggleLandingNav" aria-expanded="false" aria-controls="landing-nav" aria-label="Open menu">${ico('menu')}</button></div>
 </div>
 </header>
 <main id="landing-home">
@@ -408,7 +408,7 @@ function landingPage() {
 <button class="landing-btn landing-btn-primary" type="button" data-a="tutorial">${ico('play')}Watch the LEAP tutorial</button>
 <button class="landing-btn landing-btn-ghost" type="button" data-a="landingScroll" data-target="landing-about">Discover our story<span aria-hidden="true">→</span></button>
 </div>
-<p class="landing-hero-note">Already registered? <a href="#/">Sign in to your workspace</a>.</p>
+<p class="landing-hero-note">Already registered? <a href="#/login">Sign in to your workspace</a>.</p>
 </div>
 <figure class="landing-hero-figure">
 <img src="Image/landing-hero.jpg" width="1024" height="1280" alt="Illustrative photograph of three students collaborating around a laptop on a campus terrace in Freetown" fetchpriority="high">
@@ -564,7 +564,7 @@ function render() {
   const app = $('#app');
   if (!app) return;
   if (splashActive) return;
-  if (R.path === '/welcome') {
+  if (R.path === '/welcome' || (R.path === '/' && !ME)) {
     app.innerHTML = landingPage();
     window.scrollTo(0, 0);
     return;
@@ -615,9 +615,9 @@ function finishSplash() {
   splashTimer = null;
   splashActive = false;
   const path = location.hash.replace(/^#/, '').split('?')[0],
-    publicRoute = ['/welcome', '/about', '/verify', '/register'].includes(path);
+    publicRoute = ['/', '/login', '/welcome', '/about', '/verify', '/register'].includes(path);
   if (GOOGLE_REG && location.hash !== '#/register') location.hash = '#/register';
-  else if (!GOOGLE_REG && !ME && !publicRoute) location.hash = '#/';
+  else if (!GOOGLE_REG && !ME && !publicRoute) location.hash = '#/welcome';
   render();
   const email = $('#login-email');
   if (email) email.focus();
@@ -740,7 +740,7 @@ ${rolePanel('host', `${ssoUser ? '' : `<div class="register-field"><label for="r
 <div class="register-field" data-register-existing-host hidden><label for="register-existingHostId">Existing organisation *</label><select id="register-existingHostId" name="existingHostId" disabled><option value="" selected disabled>Select organisation</option>${hostOptions}</select></div>`}
 <div class="register-role-fields register-field-wide" data-register-new-host><div class="register-fields">${field('organizationName', 'Organisation name')}${field('sector', 'Industry or sector')}${field('organizationEmail', 'Organisation email', 'email')}${field('organizationPhone', 'Organisation phone', 'tel')}${field('address', 'Physical address', 'text', true, '', true)}${field('registrationNumber', 'Business registration number (optional)', 'text', false)}</div></div>
 <h3 class="register-subheading register-field-wide">Contact person</h3>${field('hostContactName', 'Full name')}${field('hostContactTitle', 'Job title')}${field('hostContactEmail', 'Email address', 'email', true, emailAttrs)}${field('hostContactPhone', 'Phone number', 'tel')}<p class="register-note register-field-wide">Assigned students and placements are managed by the coordinator. Multiple contact users may join one organisation.</p>`)}
-<div class="register-actions"><button class="btn teal" data-register-submit disabled>Create account</button><a class="register-back" href="#/">Already have an account? <b>Log in</b></a></div></form></div></section></div>`;
+<div class="register-actions"><button class="btn teal" data-register-submit disabled>Create account</button><a class="register-back" href="#/login">Already have an account? <b>Log in</b></a></div></form></div></section></div>`;
 }
 function verifyPage() {
   const c = (R.q.c || '').toUpperCase();
@@ -769,7 +769,7 @@ function verifyPage() {
     body = `<div class="card" style="border-color:var(--accent-line);background:var(--accent-soft)">${ico('shield', 'style="width:30px;height:30px;stroke:var(--accent)"')}<h2 style="color:var(--accent)">Genuine ${kind === 'letter' ? 'introduction letter' : 'internship certificate'}</h2>${tbl(['Detail', 'Value'], [['Student', esc(s.name) + ' (' + esc(s.no) + ')'], ['Programme', esc(s.prog)], ['Host organisation', esc(H(found.hostId).name)], ['Internship period', fmtD(found.start) + ' to ' + fmtD(found.end)], kind === 'certificate' ? ['Results', `Practical Internship: ${grade(r.practical)} (${r.practical}%), Internship Report: ${grade(r.report)} (${r.report}%)`] : ['Placement status', badge(found.status)]])}</div>`;
   }
   return `<div class="lform" style="min-height:100vh;background:var(--bg)"><div class="lbox" style="max-width:560px"><div class="brand" style="padding:0 0 16px;color:var(--navy2)"><div class="logo">L</div><div><b>Document verification</b><small style="color:var(--mut)">LEAP Internship Management System</small></div></div>
-<form data-submit="verify" class="card"><label style="margin-top:0">Verification code</label><div class="actions" style="margin-top:6px"><input name="c" placeholder="e.g. LTR1A2B3C4D5E6F7" value="${esc(c)}" style="flex:1"><button class="btn teal">Verify</button></div></form>${body}<p class="sm"><a href="#/">&larr; Back to ${ME ? 'dashboard' : 'login'}</a></p></div></div>`;
+<form data-submit="verify" class="card"><label style="margin-top:0">Verification code</label><div class="actions" style="margin-top:6px"><input name="c" placeholder="e.g. LTR1A2B3C4D5E6F7" value="${esc(c)}" style="flex:1"><button class="btn teal">Verify</button></div></form>${body}<p class="sm"><a href="#${ME ? '/' : '/login'}">&larr; Back to ${ME ? 'dashboard' : 'login'}</a></p></div></div>`;
 }
 /* notifications */
 pg('notifications', 'Notifications', () => {
@@ -945,7 +945,7 @@ Object.assign(A, {
       localStorage.removeItem(SKEY);
     } catch (e) {}
     save();
-    go('/');
+    go('/login');
     render();
   },
   register(f) {
@@ -1005,7 +1005,7 @@ Object.assign(A, {
       });
       save();
       toast('Student account created. You can log in now.', 'ok');
-      go('/');
+      go('/login');
       return;
     }
 
@@ -1054,7 +1054,7 @@ Object.assign(A, {
       audit('coordinator_registered', email);
       save();
       toast('Coordinator account created. You can log in now.', 'ok');
-      go('/');
+      go('/login');
       return;
     }
 
@@ -1129,7 +1129,7 @@ Object.assign(A, {
     audit('account_request_submitted', `${role}: ${email}`);
     save();
     toast('Request submitted. An administrator must verify and approve it before access is granted.', 'ok');
-    go('/');
+    go('/login');
   },
   verify(f) {
     go('/verify?c=' + encodeURIComponent(V(f, 'c').toUpperCase()));
@@ -1148,7 +1148,7 @@ Object.assign(A, {
     e.preventDefault();
     if (confirm('Reset all demo data and log out?')) {
       resetDemo();
-      go('/');
+      go('/login');
       render();
       toast('Demo data reset.', 'ok');
     }
