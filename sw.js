@@ -1,4 +1,4 @@
-const CACHE = 'leap-static-v1';
+const CACHE = 'leap-static-v2';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -19,7 +19,10 @@ const PRECACHE = [
   '/icons/apple-touch-icon.png',
   '/Image/Splashscreen_logo_transparent.png',
   '/Image/Badge_Transparent.png',
-  '/Image/Badge_name.png'
+  '/Image/Badge_name.png',
+  '/Image/landing-hero.jpg',
+  '/Image/landing-guide.jpg',
+  '/Image/landing-campus.jpg'
 ];
 
 self.addEventListener('install', (event) => {

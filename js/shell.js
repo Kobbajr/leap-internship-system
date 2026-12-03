@@ -17,6 +17,10 @@ let R = { path: '/', q: {} },
   splashActive = false,
   GOOGLE_REG = null;
 const SPLASH_DURATION_MS = 7000;
+const LEAP_CAMPUS_EMAIL = 'musa.kayeskamara@limkokwing.edu.sl';
+const LEAP_CAMPUS_ADDRESS = '51 Regent Road, Hill Station, Freetown, Sierra Leone';
+const LEAP_CAMPUS_MAP =
+  'https://www.google.com/maps/search/?api=1&query=51+Regent+Road+Hill+Station+Freetown+Sierra+Leone';
 const TUTORIAL = [
   ['Create a student account', 'Student accounts are for Limkokwing students only, registered with a 9-digit university number: 90500 plus the last 4 digits of the student ID. Diploma internships are taken in semester 4; Degree internships are taken in semester 6 or 8.'],
   ['Apply and confirm eligibility', 'Submit your internship application with a CV and transcript. LEAP checks semester, earned credits, fee clearance, academic standing and existing placements before review.'],
@@ -29,7 +33,7 @@ function renderTutorial() {
   const [title, body] = TUTORIAL[tutorialStep];
   modal(
     'LEAP internship tutorial',
-    `<div class="tutorial-card"><span class="auth-kicker">STEP ${tutorialStep + 1} OF ${TUTORIAL.length}</span><h3>${esc(title)}</h3><p>${esc(body)}</p><div class="tutorial-progress" aria-label="Tutorial progress">${TUTORIAL.map((_, i) => `<i class="${i <= tutorialStep ? 'on' : ''}"></i>`).join('')}</div><div class="actions tutorial-actions"><button class="btn ghost" data-a="tutorialPrev" ${tutorialStep === 0 ? 'disabled' : ''}>Previous</button><button class="btn" data-a="tutorialSpeak">${ico('play')}Narrate this step</button>${tutorialStep < TUTORIAL.length - 1 ? `<button class="btn teal" data-a="tutorialNext">Next step</button>` : '<button class="btn teal" data-a="close">Finish tutorial</button>'}</div><p class="sm muted">Narration uses your browser’s built-in voice. A video can be added here later.</p></div>`,
+    `<div class="tutorial-card"><span class="auth-kicker">STEP ${tutorialStep + 1} OF ${TUTORIAL.length}</span><h3>${esc(title)}</h3><p>${esc(body)}</p><div class="tutorial-progress" aria-label="Tutorial progress">${TUTORIAL.map((_, i) => `<i class="${i <= tutorialStep ? 'on' : ''}"></i>`).join('')}</div><div class="actions tutorial-actions"><button class="btn ghost" data-a="tutorialPrev" ${tutorialStep === 0 ? 'disabled' : ''}>Previous</button><button class="btn" data-a="tutorialSpeak">${ico('play')}Narrate this step</button>${tutorialStep < TUTORIAL.length - 1 ? `<button class="btn teal" data-a="tutorialNext">Next step</button>` : '<button class="btn teal" data-a="close">Finish tutorial</button>'}</div><p class="sm muted">Prefer audio? Use “Narrate this step” to listen to this part of the guide.</p></div>`,
   );
 }
 function selectTutorialNarrationVoice() {
@@ -402,16 +406,163 @@ function siteFooter() {
 <div class="site-footer-top"><div class="site-footer-intro"><span class="site-footer-eyebrow">LEAP · Internship management system</span><h2 class="site-footer-title">Supporting the internship journey.</h2><p class="site-footer-lead">Placements, weekly log books, reports and verified results — one workspace for Limkokwing University of Creative Technology, Sierra Leone.</p></div><button type="button" class="site-footer-cta" data-a="tutorial">${ico('play')}<span>Internship process tutorial</span></button></div>
 <div class="site-footer-grid">
 <div class="site-footer-brand"><div class="site-footer-brand-logo"><img src="Image/Badge_Transparent.png" alt="LEAP logo"></div><img class="site-footer-brand-name" src="Image/Badge_name.png" alt="Limkokwing Entrepreneurship Acceleration Platform, Sierra Leone"><p class="site-footer-brand-note">Limkokwing Entrepreneurship Acceleration Platform — connecting students, supervisors and host organisations.</p></div>
-<nav class="site-footer-links" aria-label="Explore LEAP"><h2>Explore</h2><a href="#/about">About LEAP</a><a href="#/verify">Verify a document</a><button type="button" data-a="tutorial">Help &amp; tutorial</button></nav>
+<nav class="site-footer-links" aria-label="Explore LEAP"><h2>Explore</h2><a href="#/welcome">LEAP home</a><a href="#/about">About LEAP</a><a href="#/verify">Verify a document</a><button type="button" data-a="tutorial">Help &amp; tutorial</button></nav>
 <nav class="site-footer-links" aria-label="Platform access"><h2>Access</h2><a href="${accessHome}">${ME ? 'Your dashboard' : 'Log in'}</a><a href="#/register">Create an account</a><span>Accounts are issued to students, supervisors, hosts and coordinators.</span></nav>
-<nav class="site-footer-links" aria-label="Contact and legal"><h2>Contact &amp; legal</h2><span>Contact <small>Details not provided</small></span><span>Privacy Policy <small>Not published</small></span><span>Terms of Service <small>Not published</small></span></nav>
+<nav class="site-footer-links" aria-label="Contact"><h2>Contact</h2><a href="mailto:${LEAP_CAMPUS_EMAIL}">Campus enquiries</a><a href="tel:+23290517585">+232 90 517585</a><span>${LEAP_CAMPUS_ADDRESS}</span></nav>
 </div>
-<div class="site-footer-bottom"><span>© ${new Date().getFullYear()} LEAP Internship Management System</span><span>Limkokwing University of Creative Technology · Freetown, Sierra Leone</span></div>
+<div class="site-footer-bottom"><span>© ${new Date().getFullYear()} LEAP Internship Management System</span><span>Limkokwing University of Creative Technology · Freetown, Sierra Leone</span><button type="button" class="site-footer-backtop" data-a="landingTop">Back to top ↑</button></div>
 </div></footer>`;
 }
+function landingPage() {
+  return `<div class="landing">
+<header class="landing-header">
+<div class="landing-wrap landing-header-inner">
+<a class="landing-mark" href="#/welcome" aria-label="LEAP home"><img class="landing-mark-badge" src="Image/Badge_Transparent.png" alt="LEAP logo"><img class="landing-mark-name" src="Image/Badge_name.png" alt="Limkokwing Entrepreneurship Acceleration Platform, Sierra Leone"></a>
+<nav class="landing-nav" id="landing-nav" aria-label="LEAP sections">
+<button type="button" data-a="landingScroll" data-target="landing-home">Home</button>
+<button type="button" data-a="landingScroll" data-target="landing-about">About</button>
+<button type="button" data-a="landingScroll" data-target="landing-guide">LEAP Guide</button>
+<button type="button" data-a="landingScroll" data-target="landing-team">Our Team</button>
+<button type="button" data-a="landingScroll" data-target="landing-contact">Contact Us</button>
+<a class="landing-nav-auth" href="#/">Log in</a>
+<a class="landing-nav-auth" href="#/register">Create account</a>
+</nav>
+<div class="landing-header-actions"><a class="landing-login" href="#/">Log in</a><a class="landing-signup" href="#/register">Create account</a><button class="landing-burger" type="button" data-a="toggleLandingNav" aria-expanded="false" aria-controls="landing-nav" aria-label="Open menu">${ico('menu')}</button></div>
+</div>
+</header>
+<main id="landing-home">
+<section class="landing-wrap landing-hero" aria-labelledby="landing-title">
+<div class="landing-hero-copy">
+<span class="landing-eyebrow"><i aria-hidden="true"></i>Limkokwing Entrepreneurship Acceleration Platform · Sierra Leone</span>
+<h1 id="landing-title">Build your future <em>with LEAP.</em></h1>
+<p class="landing-hero-lead">LEAP brings students, academic supervisors and host organisations into one workspace — from your first application to a verified internship result.</p>
+<div class="landing-hero-actions">
+<button class="landing-btn landing-btn-primary" type="button" data-a="tutorial">${ico('play')}Watch the LEAP tutorial</button>
+<button class="landing-btn landing-btn-ghost" type="button" data-a="landingScroll" data-target="landing-about">Discover our story<span aria-hidden="true">→</span></button>
+</div>
+<p class="landing-hero-note">Already registered? <a href="#/">Sign in to your workspace</a>.</p>
+</div>
+<figure class="landing-hero-figure">
+<img src="Image/landing-hero.jpg" width="1024" height="1280" alt="Illustrative photograph of three students collaborating around a laptop on a campus terrace in Freetown" fetchpriority="high">
+<span class="landing-photo-tag">Freetown · Sierra Leone</span>
+<figcaption class="landing-hero-caption"><span>Student life</span><strong>Learning in motion</strong><small>Limkokwing University · Sierra Leone</small></figcaption>
+</figure>
+</section>
+<section class="landing-wrap landing-stats" aria-label="LEAP at a glance">
+<div class="landing-stat"><b>1991</b><span>Limkokwing founded</span><small>Creative education, Malaysia</small></div>
+<div class="landing-stat"><b>2017</b><span>Freetown campus opens</span><small>Sierra Leone's first foreign university</small></div>
+<div class="landing-stat"><b>6</b><span>Steps to a verified result</span><small>From application to certificate</small></div>
+</section>
+<section class="landing-wrap landing-pillars" aria-label="Explore LEAP">
+<button class="landing-pillar" type="button" data-a="landingScroll" data-target="landing-about">
+<span class="landing-pillar-no">01</span><span class="landing-pillar-title">Understand LEAP</span><span class="landing-pillar-copy">The programme, the people it serves and why the internship journey belongs in one place.</span><span class="landing-pillar-link">Read the story <b aria-hidden="true">→</b></span>
+</button>
+<button class="landing-pillar" type="button" data-a="landingScroll" data-target="landing-guide">
+<span class="landing-pillar-no">02</span><span class="landing-pillar-title">Learn the steps</span><span class="landing-pillar-copy">Six clear steps from account creation and eligibility to reports, results and verification.</span><span class="landing-pillar-link">Open the guide <b aria-hidden="true">→</b></span>
+</button>
+<button class="landing-pillar" type="button" data-a="landingScroll" data-target="landing-contact">
+<span class="landing-pillar-no">03</span><span class="landing-pillar-title">Get in touch</span><span class="landing-pillar-copy">Questions about eligibility, host organisations or placements? Reach the campus office.</span><span class="landing-pillar-link">Contact us <b aria-hidden="true">→</b></span>
+</button>
+</section>
+<section id="landing-guide" class="landing-guide">
+<div class="landing-wrap">
+<div class="landing-section-head landing-guide-head">
+<span class="landing-eyebrow">LEAP guide</span>
+<h2>Your LEAP guide.</h2>
+<p>A short introduction to how the programme works — six steps from creating your account to collecting a verified result.</p>
+</div>
+<button class="landing-video" type="button" data-a="tutorial" aria-label="Play the six-step LEAP guide">
+<img src="Image/landing-guide.jpg" width="1536" height="1024" alt="Illustrative photograph of a supervisor and a student reviewing an internship log book" loading="lazy">
+<span class="landing-video-shade" aria-hidden="true"></span>
+<span class="landing-video-play">${ico('play')}<span>Play the 6-step guide</span></span>
+<span class="landing-video-meta"><span>LEAP tutorial</span><span>6 steps · read or listen</span></span>
+</button>
+<ol class="landing-steps">
+<li><b>01</b><span>Create your account</span></li>
+<li><b>02</b><span>Apply &amp; confirm eligibility</span></li>
+<li><b>03</b><span>Secure a placement</span></li>
+<li><b>04</b><span>Record daily progress</span></li>
+<li><b>05</b><span>Submit reports</span></li>
+<li><b>06</b><span>Review your results</span></li>
+</ol>
+</div>
+</section>
+<section id="landing-about" class="landing-wrap landing-about">
+<aside class="landing-founder" aria-label="Founder of Limkokwing University">
+<div class="landing-founder-top"><img src="Image/Badge_Transparent.png" alt="" aria-hidden="true"><span>Est. 1991</span></div>
+<div class="landing-founder-year" aria-hidden="true">1991</div>
+<div class="landing-founder-body"><span class="landing-founder-label">Founder</span><strong>Tan Sri Dato' Sri Paduka Lim Kok Wing</strong><span>Designer · Educator · Founder and President</span><p>Creative education for nation building.</p></div>
+</aside>
+<div class="landing-about-copy">
+<span class="landing-eyebrow">About Limkokwing</span>
+<h2>A university built on creative ambition.</h2>
+<p>Limkokwing University was founded in 1991 in Malaysia by Tan Sri Dato' Sri Paduka Lim Kok Wing, a designer and educator whose idea of creative education grew into a global university.</p>
+<p>Today it teaches more than 30,000 students from over 150 countries, with campuses across Asia, Africa and Europe. In March 2017, Freetown became home to Sierra Leone's first foreign university.</p>
+<p>LEAP is the internship layer of that campus: eligibility, placements, supervision, assessment and verified results in one system.</p>
+<div class="landing-about-facts"><div><b>1991</b><span>Founded</span></div><div><b>150+</b><span>Countries</span></div><div><b>2017</b><span>Freetown campus</span></div></div>
+</div>
+</section>
+<section id="landing-campus" class="landing-wrap landing-campus">
+<div class="landing-campus-card">
+<figure class="landing-campus-media">
+<img src="Image/landing-campus.jpg" width="1536" height="1024" alt="Illustrative photograph of a contemporary university campus courtyard with palm trees in Freetown" loading="lazy">
+<figcaption>Hill Station · Freetown</figcaption>
+</figure>
+<div class="landing-campus-copy">
+<span class="landing-eyebrow">Limkokwing University · Sierra Leone</span>
+<h2>A creative campus in the hills of Freetown.</h2>
+<p>Set on Regent Road in Hill Station, the Freetown campus opened in 2017 and offers diplomas and degrees across creative technology, business and tourism. Students learn in studios, labs and lecture rooms built around project work.</p>
+<div class="landing-campus-facts"><div><span>Opened</span><b>2017</b></div><div><span>Location</span><b>Hill Station</b></div><div><span>Study</span><b>Diplomas &amp; degrees</b></div><div><span>Focus</span><b>Creative technology</b></div></div>
+<button class="landing-btn landing-btn-dark" type="button" data-a="landingScroll" data-target="landing-contact">Ask us about the campus <span aria-hidden="true">→</span></button>
+</div>
+</div>
+</section>
+<section id="landing-team" class="landing-wrap landing-team">
+<div class="landing-section-head">
+<span class="landing-eyebrow">Our team</span>
+<h2>Meet the team behind LEAP.</h2>
+<p>Three desks support every placement — from the first application to the final verified result.</p>
+</div>
+<div class="landing-team-grid">
+<article class="landing-member"><span class="landing-member-mark">PO</span><div class="landing-member-name"><h3>Programme Office</h3><span>Applications &amp; placements</span></div><p>Eligibility checks, application review, placement records and LEAP account support.</p></article>
+<article class="landing-member"><span class="landing-member-mark">AS</span><div class="landing-member-name"><h3>Academic Supervision</h3><span>Log books &amp; site visits</span></div><p>Supervisors review weekly entries, confirm site visits and record assessments.</p></article>
+<article class="landing-member"><span class="landing-member-mark">HP</span><div class="landing-member-name"><h3>Host Partnerships</h3><span>Industry placements</span></div><p>Host organisations confirm placement requests, complete Form D and evaluate interns.</p></article>
+</div>
+</section>
+<section id="landing-contact" class="landing-contact">
+<div class="landing-wrap landing-contact-grid">
+<div class="landing-contact-copy">
+<span class="landing-eyebrow">Contact us</span>
+<h2>Talk to the LEAP office.</h2>
+<p>Questions about eligibility, a placement, a host organisation or your results? The campus office can help.</p>
+<ul class="landing-contact-list">
+<li><span class="landing-contact-icon">${ico('pin')}</span><div><b>Campus</b><span>${LEAP_CAMPUS_ADDRESS}</span><a href="${LEAP_CAMPUS_MAP}" target="_blank" rel="noopener">Open in Google Maps →</a></div></li>
+<li><span class="landing-contact-icon">${ico('phone')}</span><div><b>Phone</b><a href="tel:+23290517585">+232 90 517585</a><a href="tel:+23299306617">+232 99 306617</a></div></li>
+<li><span class="landing-contact-icon">${ico('mail')}</span><div><b>Campus enquiries</b><a href="mailto:${LEAP_CAMPUS_EMAIL}">${LEAP_CAMPUS_EMAIL}</a></div></li>
+<li><span class="landing-contact-icon">${ico('clock')}</span><div><b>Office hours</b><span>Monday–Friday, 9:00–17:00</span></div></li>
+</ul>
+<div class="landing-social"><span>Follow</span><a href="https://www.facebook.com/p/Limkokwing-Sierra-Leone-100063778429058/" target="_blank" rel="noopener">Facebook</a><a href="https://sl.linkedin.com/company/limkokwing-university-of-creative-technology-sierra-leone" target="_blank" rel="noopener">LinkedIn</a><a href="https://www.instagram.com/limkokwing/" target="_blank" rel="noopener">Instagram</a></div>
+</div>
+<form class="landing-form" data-submit="landingContact" novalidate>
+<span class="landing-eyebrow">Send a message</span>
+<h3>How can we help?</h3>
+<div class="landing-form-row">
+<label>Your name<input name="name" type="text" autocomplete="name" required></label>
+<label>Your email<input name="email" type="email" autocomplete="email" required></label>
+</div>
+<label>Message<textarea name="message" rows="5" required></textarea></label>
+<button class="landing-btn landing-btn-primary" type="submit">Send message ${ico('mail')}</button>
+<p class="landing-form-note">This opens your email app with the message ready to send. We only use your details to reply to this enquiry.</p>
+</form>
+</div>
+</section>
+</main>
+${siteFooter()}
+</div>`;
+}
 function aboutPage() {
-  const backPath = ME ? `#/${ME.role}/dashboard` : '#/';
-  return `<main class="about-page"><div class="about-page-inner"><a class="about-back" href="${backPath}">← Back to ${ME ? 'dashboard' : 'LEAP'}</a><span class="auth-kicker">ABOUT LEAP</span><h1>Limkokwing Entrepreneurship Acceleration Platform</h1><p class="about-lead">A browser-based internship management platform for Limkokwing University of Creative Technology, Sierra Leone.</p><section class="about-card"><h2>Supporting the internship journey</h2><p>LEAP brings key internship activities together, including account registration and requests, application eligibility, placements, daily diaries, reports, assessments, and results.</p><p>This project is a browser-based prototype. Demo records are stored in the browser, and the optional Supabase integration is not a complete live synchronization of every workflow.</p></section></div></main>`;
+  const backPath = ME ? `#/${ME.role}/dashboard` : '#/welcome';
+  return `<main class="about-page"><div class="about-page-inner"><a class="about-back" href="${backPath}">← Back to ${ME ? 'dashboard' : 'LEAP home'}</a><span class="auth-kicker">ABOUT LEAP</span><h1>Limkokwing Entrepreneurship Acceleration Platform</h1><p class="about-lead">A browser-based internship management platform for Limkokwing University of Creative Technology, Sierra Leone.</p><section class="about-card"><h2>Supporting the internship journey</h2><p>LEAP brings key internship activities together, including account registration and requests, application eligibility, placements, daily diaries, reports, assessments, and results.</p><p>This project is a browser-based prototype. Demo records are stored in the browser, and the optional Supabase integration is not a complete live synchronization of every workflow.</p></section></div></main>`;
 }
 function shell(title, body) {
   const unread = S.notes.filter((n) => n.uid === ME.id && !n.read).length,
@@ -445,6 +596,11 @@ function render() {
   const app = $('#app');
   if (!app) return;
   if (splashActive) return;
+  if (R.path === '/welcome') {
+    app.innerHTML = landingPage();
+    window.scrollTo(0, 0);
+    return;
+  }
   if (R.path === '/about') {
     app.innerHTML = `<div class="public-info">${aboutPage()}${siteFooter()}</div>`;
     return;
@@ -491,8 +647,10 @@ function finishSplash() {
   splashTimer = null;
   splashActive = false;
   stopSplashAudio();
+  const path = location.hash.replace(/^#/, '').split('?')[0],
+    publicRoute = ['/welcome', '/about', '/verify', '/register'].includes(path);
   if (GOOGLE_REG && location.hash !== '#/register') location.hash = '#/register';
-  else if (!GOOGLE_REG && !ME && location.hash !== '#/') location.hash = '#/';
+  else if (!GOOGLE_REG && !ME && !publicRoute) location.hash = '#/';
   render();
   const email = $('#login-email');
   if (email) email.focus();
@@ -544,6 +702,59 @@ function startSplashScreen() {
 }
 A.skipSplash = finishSplash;
 A.playSplashAudio = playSplashAudio;
+function landingReducedMotion() {
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+function closeLandingNav() {
+  const nav = $('#landing-nav'),
+    header = $('.landing-header'),
+    burger = $('.landing-burger');
+  if (nav) nav.classList.remove('open');
+  if (header) header.classList.remove('nav-open');
+  if (burger) burger.setAttribute('aria-expanded', 'false');
+}
+function scrollToLandingTarget(id) {
+  const target = id && document.getElementById(id);
+  if (!target) return;
+  const behavior = landingReducedMotion() ? 'auto' : 'smooth';
+  if (typeof target.scrollIntoView === 'function') {
+    target.scrollIntoView({ behavior, block: 'start' });
+  } else {
+    window.scrollTo(0, Math.max(0, target.getBoundingClientRect().top + window.scrollY - 92));
+  }
+}
+A.landingScroll = (el) => {
+  closeLandingNav();
+  scrollToLandingTarget(el.dataset.target);
+};
+A.toggleLandingNav = (el) => {
+  const nav = $('#landing-nav'),
+    header = $('.landing-header');
+  if (!nav) return;
+  const open = !nav.classList.contains('open');
+  nav.classList.toggle('open', open);
+  if (header) header.classList.toggle('nav-open', open);
+  el.setAttribute('aria-expanded', String(open));
+};
+A.landingTop = () => {
+  closeLandingNav();
+  window.scrollTo({ top: 0, behavior: landingReducedMotion() ? 'auto' : 'smooth' });
+};
+A.landingContact = (f) => {
+  const name = V(f, 'name'),
+    email = V(f, 'email'),
+    message = V(f, 'message');
+  if (name.length < 2) return toast('Enter your name so we know who we are replying to.', 'err');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('Enter a valid email address.', 'err');
+  if (message.length < 10) return toast('Add a little more detail to your message.', 'err');
+  const subject = encodeURIComponent(`LEAP enquiry from ${name}`),
+    body = encodeURIComponent(`${message}\n\nFrom: ${name}\nEmail: ${email}`);
+  try {
+    window.location.href = `mailto:${LEAP_CAMPUS_EMAIL}?subject=${subject}&body=${body}`;
+  } catch (error) {}
+  f.reset();
+  toast('Your email app is opening with the message ready to send.', 'ok');
+};
 function loginPage() {
   const demo = [
     ['student1@leap.test', 'Student', 'Sahr Kobba'],
@@ -553,7 +764,7 @@ function loginPage() {
   ];
   return `<div class="login login-editorial"><section class="lhero auth-hero"><div class="auth-brand landing-brand"><img class="landing-brand-badge" src="Image/Badge.jpeg" alt="LEAP badge"><img class="landing-brand-name" src="Image/Badge_name.png" alt="Limkokwing Entrepreneurship Acceleration Platform, Sierra Leone"></div>
 <div class="auth-title"><span class="auth-kicker">INTERNSHIP MANAGEMENT SYSTEM</span><h1>Your next chapter starts here.</h1><p>Learn. Contribute. Grow.</p>
-<ul class="auth-points"><li><span class="auth-point-no">01</span><div><b>Placements with host organisations</b><span>Apply, confirm eligibility and begin your placement.</span></div></li><li><span class="auth-point-no">02</span><div><b>Weekly log book and reports</b><span>Record daily work and submit it for sign-off.</span></div></li><li><span class="auth-point-no">03</span><div><b>Assessments and verified results</b><span>Follow marks, feedback and final outcomes.</span></div></li></ul></div>
+<ul class="auth-points"><li><span class="auth-point-no">01</span><div><b>Placements with host organisations</b><span>Apply, confirm eligibility and begin your placement.</span></div></li><li><span class="auth-point-no">02</span><div><b>Weekly log book and reports</b><span>Record daily work and submit it for sign-off.</span></div></li><li><span class="auth-point-no">03</span><div><b>Assessments and verified results</b><span>Follow marks, feedback and final outcomes.</span></div></li></ul><a class="auth-explore" href="#/welcome">Explore the LEAP programme <span aria-hidden="true">→</span></a></div>
 <button type="button" class="tutorial-trigger" data-a="tutorial">${ico('play')} Internship process tutorial</button>
 <footer class="auth-footer"><span class="auth-footer-rule" aria-hidden="true"></span><b>Limkokwing University of Creative Technology</b><span>Freetown, Sierra Leone</span></footer></section>
 <section class="lform"><div class="lbox"><span class="lbox-eyebrow">Secure sign in</span><h2>Welcome back</h2><p class="muted">Sign in to continue to LEAP.</p>
