@@ -122,6 +122,10 @@ A.decideapp = (f) => {
     a.elig = 'eligible';
     a.reasons = [];
     a.verified = { by: ME.id, at: s.verifiedAt, credits, fees: true };
+    if (s.live && s.profileId && window.LEAP_SUPABASE && window.LEAP_SUPABASE.verifyStudent)
+      window.LEAP_SUPABASE.verifyStudent({ profileId: s.profileId, credits, fees: true }).catch(() =>
+        toast('Approved locally, but the student profile could not be updated in Supabase.', 'err'),
+      );
   }
   a.status = mode === 'approve' ? 'approved' : 'returned';
   a.comments = c;
@@ -957,7 +961,7 @@ Object.assign(A, {
     el.disabled = true;
     try {
       await window.LEAP_SUPABASE.reviewAccountRequest({ requestId: el.dataset.id, decision: 'approved' });
-      toast('Account approved. The user can now sign in with Google.', 'ok');
+      toast('Account approved. The user can now sign in.', 'ok');
       await loadLiveAccountRequests();
     } catch (error) {
       el.disabled = false;

@@ -51,7 +51,7 @@ function journey() {
 pg('student/dashboard', 'Dashboard', () => {
   const j = journey(),
     r = j.pl && S.results[j.pl.id],
-    first = ME.name.split(' ')[0];
+    first = firstName(ME.name);
   const nxt = !j.app
     ? ['Start your internship application', '#/student/apply']
     : j.app.status === 'returned'

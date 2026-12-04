@@ -157,5 +157,10 @@
         method: 'POST',
         body: JSON.stringify({ target_profile: profileId, new_status: status }),
       }),
+    verifyStudent: ({ profileId, credits, fees }) =>
+      request('rpc/leap_verify_student', '', {
+        method: 'POST',
+        body: JSON.stringify({ target_profile: profileId, credits, fees }),
+      }),
   });
 })();

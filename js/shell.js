@@ -156,7 +156,7 @@ function finishLiveLogin(user) {
   save();
   go(`/${user.role}/dashboard`);
   render();
-  toast('Welcome, ' + user.name.split(' ')[0], 'ok');
+  toast('Welcome, ' + firstName(user.name), 'ok');
 }
 async function signInLiveAccount(email, password) {
   const auth = window.LEAP_SUPABASE_AUTH;
@@ -1227,7 +1227,7 @@ Object.assign(A, {
       save();
       go(`/${u.role}/dashboard`);
       render();
-      toast('Welcome, ' + u.name.split(' ')[0], 'ok');
+      toast('Welcome, ' + firstName(u.name), 'ok');
       return;
     }
     if ((!u || !u.pw) && liveAuthConfigured()) {

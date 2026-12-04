@@ -99,6 +99,10 @@ const initials = (n) =>
     .map((x) => x[0])
     .join('')
     .toUpperCase();
+const firstName = (n) =>
+  String(n || '')
+    .replace(/^(Dr|Mr|Mrs|Ms|Miss|Prof|Ing)\.?\s+/i, '')
+    .split(' ')[0];
 const BADGE = {
   approved: 'ok',
   confirmed: 'ok',
