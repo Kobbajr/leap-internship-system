@@ -14,6 +14,7 @@ const chooseProgramme=(form,faculty,programme)=>{const f=form.elements.faculty;f
 const submit=(sel,vals={},mode)=>{const f=$(sel);if(!f)throw new Error('no form '+sel);fill(f,vals);if(mode)f.dataset.mode=mode;f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));};
 const click=sel=>{const e=$(sel);if(!e)throw new Error('no el '+sel);e.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true}));};
 w.addEventListener('load',async()=>{try{
+w.LEAP_SUPABASE_CONFIG={}; // demo-mode coverage; the live bridge is stubbed further down
 ok('initial entry shows only the LEAP platform logo and welcome',!$('#splash-university')&&!!$('#splash-leap')&&!$('#splash-leap').hasAttribute('aria-hidden')&&$('#splash-leap img').getAttribute('src')==='Image/Splashscreen_logo_transparent.png'&&$('#splash-leap img').getAttribute('alt')==='LEAP logo'&&$('#splash-welcome').textContent==='Welcome to the Limkokwing Entrepreneurship Acceleration Platform'&&!$('#splash-skip'));
 ok('splash no longer plays welcome audio and keeps the loader',!$('#splash-audio')&&!$('#splash-sound')&&!$('audio')&&!!$('#splash-loader.splash-loader .splash-spinner'));
 ok('splash has no skip control and cannot be dismissed early',!$('#splash-skip')&&!$('[data-a=skipSplash]')&&ev('typeof A.skipSplash')==='undefined');
@@ -123,13 +124,13 @@ const supervisorRequest=ev(`S.accountRequests.find(r=>r.email==='supervisor.appl
 ok('supervisor request requires programmes and leaves assignments to the coordinator',supervisorRequest&&supervisorRequest.programmes[0]==='Software Engineering'&&!('pw' in supervisorRequest));
 go('#/register');staffRequestForm=$('form[data-submit=register]');staffRequestForm.elements.accountType.value='host';staffRequestForm.elements.accountType.dispatchEvent(new w.Event('change',{bubbles:true}));
 staffRequestForm.elements.organizationMode.value='existing';staffRequestForm.elements.organizationMode.dispatchEvent(new w.Event('change',{bubbles:true}));
-fill(staffRequestForm,{existingHostId:'1',hostContactName:'Host Applicant One',hostContactTitle:'Site Manager',hostContactEmail:'host.applicant.one@leap.test',hostContactPhone:'+232 76 345 678'});
+fill(staffRequestForm,{existingHostId:'1',hostContactName:'Host Applicant One',hostContactTitle:'Site Manager',hostContactEmail:'host.applicant.one@leap.test',hostContactPhone:'+232 76 345 678',hostPw:'Password123',hostPwConfirm:'Password123'});
 staffRequestForm.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
 const hostRequestOne=ev(`S.accountRequests.find(r=>r.email==='host.applicant.one@leap.test')`);
 ok('host request can join an existing organisation',hostRequestOne&&hostRequestOne.hostId===1);
 go('#/register');staffRequestForm=$('form[data-submit=register]');staffRequestForm.elements.accountType.value='host';staffRequestForm.elements.accountType.dispatchEvent(new w.Event('change',{bubbles:true}));
 staffRequestForm.elements.organizationMode.value='existing';staffRequestForm.elements.organizationMode.dispatchEvent(new w.Event('change',{bubbles:true}));
-fill(staffRequestForm,{existingHostId:'1',hostContactName:'Host Applicant Two',hostContactTitle:'HR Officer',hostContactEmail:'host.applicant.two@leap.test',hostContactPhone:'+232 76 456 789'});
+fill(staffRequestForm,{existingHostId:'1',hostContactName:'Host Applicant Two',hostContactTitle:'HR Officer',hostContactEmail:'host.applicant.two@leap.test',hostContactPhone:'+232 76 456 789',hostPw:'Password123',hostPwConfirm:'Password123'});
 staffRequestForm.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
 ok('multiple host applicants can request access to the same organisation',ev(`S.accountRequests.filter(r=>r.role==='host'&&r.hostId===1).length`)===2);
 const eligibilityChecks=ev(`(()=>{const u={...U(10),id:999,internshipType:'Diploma',semester:4,credits:80,fees:true,academicIssues:false,gradeEligible:true};return {eligible:eligibility(u).every(x=>x.ok),feeBlocked:!eligibility({...u,fees:false}).every(x=>x.ok),academicBlocked:!eligibility({...u,academicIssues:true}).every(x=>x.ok),gradeBlocked:!eligibility({...u,gradeEligible:false}).every(x=>x.ok)}})()`);
@@ -271,7 +272,7 @@ const cert=ev('S.results[1].cert');go('#/verify?c='+cert);ok('certificate verifi
 ev('ME=null');go('#/verify?c=LTR1A2B3C4D5E6F7');ok('letter verifies publicly',text().includes('Genuine introduction letter'));
 // 8 application lifecycle student2
 login('admin@leap.test');go('#/admin/applications');click('[data-a=reviewapp]');
-const aid=ev('S.apps.find(a=>a.studentId===10).id');ev(`A.reviewapp({dataset:{id:${aid}}})`);submit('form[data-submit=decideapp]',{c:'Good'},'approve');ok('app approved',ev(`S.apps.find(a=>a.id===${aid}).status`)==='approved');
+const aid=ev('S.apps.find(a=>a.studentId===10).id');ev(`A.reviewapp({dataset:{id:${aid}}})`);submit('form[data-submit=decideapp]',{c:'Good',docsok:true,fees:true},'approve');ok('app approved',ev(`S.apps.find(a=>a.id===${aid}).status`)==='approved');
 go('#/admin/placements');ev(`A.reqplace({dataset:{id:${aid}}})`);submit('form[data-submit=doreq]',{h:'1',s:'2026-12-01',e:'2027-03-01'});ok('placement requested',ev(`S.placements.some(p=>p.appId===${aid}&&p.status==='requested')`));
 login('host1@leap.test');go('#/host/requests');const pid=ev(`S.placements.find(p=>p.appId===${aid}).id`);ev(`A.hostno({dataset:{id:${pid}}})`);submit('form[data-submit=dohostno]',{r:'No capacity'});ok('host declined',ev(`S.placements.find(p=>p.id===${pid}).status`)==='declined');
 login('admin@leap.test');ev(`A.rehost({dataset:{id:${pid}}})`);submit('form[data-submit=dorehost]',{h:'2'});ok('re-hosted',ev(`S.placements.find(p=>p.id===${pid}).status`)==='requested');

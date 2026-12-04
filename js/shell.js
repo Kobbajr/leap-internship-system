@@ -164,6 +164,17 @@ async function signInLiveAccount(email, password) {
   try {
     return await loadLiveUser();
   } catch (error) {
+    if (error && error.code === 'NO_PROFILE') {
+      const meta = (auth.currentUser() || {}).user_metadata || {};
+      if (meta.role) {
+        try {
+          if (await completeLiveOnboarding(meta)) return null;
+        } catch (failure) {
+          await auth.signOut().catch(() => {});
+          throw failure;
+        }
+      }
+    }
     await auth.signOut();
     throw error;
   }
@@ -184,6 +195,17 @@ async function handleOAuthReturn() {
     finishLiveLogin(await loadLiveUser());
   } catch (error) {
     if (error && error.code === 'NO_PROFILE') {
+      const meta = (auth.currentUser() || {}).user_metadata || {};
+      if (meta.role) {
+        try {
+          if (await completeLiveOnboarding(meta)) return;
+        } catch (failure) {
+          await auth.signOut().catch(() => {});
+          render();
+          toast(failure.message || 'We could not finish setting up your account.', 'err');
+          return;
+        }
+      }
       beginGoogleRegistration();
       return;
     }
@@ -317,6 +339,200 @@ async function finishGoogleRequest() {
   toast('Request submitted. A coordinator must verify and approve it before access is granted.', 'ok');
   go('/login');
   render();
+}
+function liveSignupDetails(f, role) {
+  const emailValid = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+    phoneValid = (value) => {
+      const digits = value.replace(/\D/g, '');
+      return /^\+?[0-9][0-9\s().-]*$/.test(value) && digits.length >= 7 && digits.length <= 15;
+    },
+    parseList = (value) => [...new Set(String(value || '').split(/[,\n]/).map((item) => item.trim()).filter(Boolean))],
+    fail = (message) => {
+      throw new Error(message);
+    },
+    password = (input, confirm, message) => {
+      if (input.length < 8 || input !== confirm) fail(message);
+      return input;
+    };
+  if (role === 'student') {
+    const name = V(f, 'name'),
+      email = V(f, 'email').toLowerCase(),
+      studentNumber = V(f, 'no'),
+      faculty = V(f, 'faculty'),
+      programme = V(f, 'prog'),
+      internshipType = V(f, 'internshipType'),
+      semester = +V(f, 'semester'),
+      pw = password(f.elements.pw.value, f.elements.pwConfirm.value, 'Use a password of at least 8 characters and enter it the same way twice.');
+    if (!name || !emailValid(email) || !faculty || !programme)
+      fail('Complete your name, valid email address, faculty/department and programme of study.');
+    if (!/^90500\d{4}$/.test(studentNumber))
+      fail('Enter your Limkokwing number as 90500 followed by the last 4 digits of your student ID (9 digits in total).');
+    if (!['Diploma', 'Degree'].includes(internshipType)) fail('Choose Diploma or Degree before creating your account.');
+    if ((internshipType === 'Diploma' && semester !== 4) || (internshipType === 'Degree' && ![6, 8].includes(semester)))
+      fail('Choose semester 4 for Diploma, or semester 6 or 8 for Degree.');
+    return {
+      email,
+      password: pw,
+      metadata: {
+        role: 'student',
+        display_name: name,
+        student_number: studentNumber,
+        programme,
+        internship_type: internshipType,
+        semester,
+        faculty,
+      },
+    };
+  }
+  const name = V(f, role === 'host' ? 'hostContactName' : role === 'supervisor' ? 'academicName' : 'coordinatorName'),
+    email = V(f, role === 'host' ? 'hostContactEmail' : role === 'supervisor' ? 'academicEmail' : 'coordinatorEmail').toLowerCase(),
+    phone = V(f, role === 'host' ? 'hostContactPhone' : role === 'supervisor' ? 'academicPhone' : 'coordinatorPhone'),
+    jobTitle = V(f, role === 'host' ? 'hostContactTitle' : role === 'supervisor' ? 'academicJobTitle' : 'coordinatorJobTitle');
+  if (!name || !emailValid(email) || !phoneValid(phone) || !jobTitle)
+    fail('Enter the required full name, valid email, phone number and job title.');
+  if (role === 'coordinator') {
+    const staffId = V(f, 'coordinatorStaffId'),
+      facultyDepartment = V(f, 'coordinatorFacultyDepartment'),
+      pw = password(f.elements.coordPw.value, f.elements.coordPwConfirm.value, 'Use a password of at least 8 characters and enter it the same way twice.');
+    if (!staffId || !facultyDepartment) fail('Enter your Staff ID and faculty or department.');
+    return {
+      email,
+      password: pw,
+      metadata: {
+        role: 'coordinator',
+        display_name: name,
+        phone,
+        job_title: jobTitle,
+        staff_id: staffId,
+        faculty_department: facultyDepartment,
+        access_scope: parseList(V(f, 'accessScope')),
+      },
+    };
+  }
+  if (role === 'supervisor') {
+    const staffId = V(f, 'academicStaffId'),
+      faculty = V(f, 'academicFaculty'),
+      department = V(f, 'academicDepartment'),
+      programmes = parseList(V(f, 'programmes')),
+      pw = password(f.elements.supervisorPw.value, f.elements.supervisorPwConfirm.value, 'Use a password of at least 8 characters and enter it the same way twice.');
+    if (!staffId || !faculty || !department || !programmes.length)
+      fail('Complete your Staff ID, faculty, department and supervised programmes.');
+    return {
+      email,
+      password: pw,
+      metadata: { role: 'supervisor', display_name: name, phone, job_title: jobTitle, staff_id: staffId, faculty, department, programmes },
+    };
+  }
+  const organization = {
+    name: V(f, 'organizationName'),
+    sector: V(f, 'sector'),
+    email: V(f, 'organizationEmail').toLowerCase(),
+    phone: V(f, 'organizationPhone'),
+    address: V(f, 'address'),
+    registrationNumber: V(f, 'registrationNumber'),
+  };
+  if (!organization.name || !organization.sector || !emailValid(organization.email) || !phoneValid(organization.phone) || !organization.address)
+    fail('Complete the organisation details with valid email and phone values.');
+  return {
+    email,
+    password: password(f.elements.hostPw.value, f.elements.hostPwConfirm.value, 'Use a password of at least 8 characters and enter it the same way twice.'),
+    metadata: { role: 'host', display_name: name, phone, job_title: jobTitle, organization },
+  };
+}
+function liveOnboardingPayload(meta) {
+  const role = meta && meta.role;
+  if (role === 'student')
+    return {
+      role,
+      name: meta.display_name,
+      studentNumber: meta.student_number,
+      programme: meta.programme,
+      internshipType: meta.internship_type,
+      semester: meta.semester,
+    };
+  if (role === 'coordinator')
+    return {
+      role,
+      name: meta.display_name,
+      phone: meta.phone,
+      jobTitle: meta.job_title,
+      staffId: meta.staff_id,
+      facultyDepartment: meta.faculty_department,
+      accessScope: meta.access_scope || [],
+    };
+  if (role === 'supervisor')
+    return {
+      role,
+      name: meta.display_name,
+      phone: meta.phone,
+      jobTitle: meta.job_title,
+      staffId: meta.staff_id,
+      faculty: meta.faculty,
+      department: meta.department,
+      programmes: meta.programmes || [],
+    };
+  if (role === 'host')
+    return { role, name: meta.display_name, phone: meta.phone, jobTitle: meta.job_title, organization: meta.organization || {} };
+  return null;
+}
+async function completeLiveOnboarding(meta) {
+  const auth = window.LEAP_SUPABASE_AUTH,
+    api = window.LEAP_SUPABASE,
+    payload = liveOnboardingPayload(meta);
+  if (!payload) return false;
+  if (payload.role === 'student') {
+    finishLiveLogin(await loadLiveUser());
+    return true;
+  }
+  if (payload.role === 'coordinator') {
+    await api.registerSelf(payload);
+    finishLiveLogin(await loadLiveUser());
+    return true;
+  }
+  await api.submitAccountRequest(payload);
+  await auth.signOut().catch(() => {});
+  toast('Request submitted. A coordinator must approve it before you can sign in.', 'ok');
+  go('/login');
+  render();
+  return true;
+}
+async function registerLiveEmailAccount(f, role) {
+  const auth = window.LEAP_SUPABASE_AUTH,
+    submit = f.querySelector('[data-register-submit]'),
+    label = submit ? submit.textContent : '';
+  let details;
+  try {
+    details = liveSignupDetails(f, role);
+  } catch (error) {
+    return toast(error.message, 'err');
+  }
+  if (submit) {
+    submit.disabled = true;
+    submit.textContent = 'Sending confirmation…';
+  }
+  try {
+    const result = await auth.signUp(details.email, details.password, details.metadata, location.origin + location.pathname);
+    if (result.session) {
+      await completeLiveOnboarding(details.metadata);
+      return;
+    }
+    toast(`Confirmation email sent to ${details.email}.`, 'ok');
+    go(`/confirm-email?email=${encodeURIComponent(details.email)}&role=${encodeURIComponent(role)}`);
+    render();
+  } catch (error) {
+    toast(error.message || 'We could not create your account. Try again.', 'err');
+  } finally {
+    if (submit) {
+      submit.disabled = false;
+      submit.textContent = label;
+    }
+  }
+}
+function confirmEmailPrompt(email) {
+  modal(
+    'Confirm your email',
+    `<p>This address has not been confirmed yet. Open the confirmation link we emailed to <b>${esc(email)}</b>, then log in again.</p><p class="sm muted">Didn't get the email? Send it again.</p><div class="actions"><button class="btn teal" type="button" data-a="resendconfirmation" data-email="${esc(email)}" data-closemodal="1">Resend confirmation email</button></div>`,
+  );
 }
 const P = {},
   A = {};
@@ -605,6 +821,11 @@ function render() {
     app.innerHTML = verifyPage();
     return;
   }
+  if (R.path === '/confirm-email') {
+    app.innerHTML = confirmEmailPage();
+    window.scrollTo(0, 0);
+    return;
+  }
   if (!ME) {
     app.innerHTML = `<div class="auth-page">${R.path === '/register' ? registerPage() : loginPage()}${siteFooter()}</div>`;
     return;
@@ -643,7 +864,7 @@ function finishSplash() {
   splashTimer = null;
   splashActive = false;
   const path = location.hash.replace(/^#/, '').split('?')[0],
-    publicRoute = ['/', '/login', '/welcome', '/about', '/verify', '/register'].includes(path);
+    publicRoute = ['/', '/login', '/welcome', '/about', '/verify', '/register', '/confirm-email'].includes(path);
   if (GOOGLE_REG && location.hash !== '#/register') location.hash = '#/register';
   else if (!GOOGLE_REG && !ME && !publicRoute) location.hash = '#/welcome';
   render();
@@ -741,8 +962,9 @@ function loginPage() {
 <button type="button" class="tutorial-trigger" data-a="tutorial">${ico('play')} Internship process tutorial</button>
 <footer class="auth-footer"><span class="auth-footer-rule" aria-hidden="true"></span><b>Limkokwing University of Creative Technology</b><span>Freetown, Sierra Leone</span></footer></section>
 <section class="lform"><div class="lbox"><span class="lbox-eyebrow">Secure sign in</span><h2>Welcome back</h2><p class="muted">Sign in to continue to LEAP.</p>
+${liveAuthConfigured() ? `<button class="google-button" type="button" data-a="googleLogin"><span class="google-mark" aria-hidden="true">G</span>Continue with Google</button><div class="login-divider"><span>or sign in with email</span></div>` : ''}
 <form data-submit="login"><label for="login-email">Email</label><input id="login-email" name="email" type="email" placeholder="you@leap.test" autocomplete="username" required><div class="login-password-heading"><label for="login-password">Password</label><button class="login-forgot" type="button" data-a="forgotPassword">Forgot password?</button></div><div class="password-field"><input id="login-password" name="password" type="password" placeholder="Password" autocomplete="current-password" required><button class="password-toggle" type="button" data-a="togglePassword" aria-controls="login-password" aria-label="Show password">Show</button></div><div class="actions"><button class="btn teal" style="width:100%;justify-content:center">Log in</button></div></form>
-<p class="login-create">New to LEAP? <a href="#/register">Create an account or request access</a></p><div class="demo-heading"><label for="demo-account">Quick demo login</label></div><select id="demo-account" class="demo-select" data-change="demo"><option value="" selected disabled>Select an account</option>${demo.map((d) => `<option value="${d[0]}">${d[1]} — ${d[2]}</option>`).join('')}</select><p class="lbox-note">${ico('shield')}<span>Demo workspace — your records stay in this browser.</span></p></div></section></div>`;
+<p class="login-create">New to LEAP? <a href="#/register">Create an account or request access</a></p><div class="demo-heading"><label for="demo-account">Quick demo login</label></div><select id="demo-account" class="demo-select" data-change="demo"><option value="" selected disabled>Select an account</option>${demo.map((d) => `<option value="${d[0]}">${d[1]} — ${d[2]}</option>`).join('')}</select><p class="lbox-note">${ico('shield')}<span>${liveAuthConfigured() ? 'Secure sign-in with Supabase. Use your LEAP email and password.' : 'Demo workspace — your records stay in this browser.'}</span></p></div></section></div>`;
 }
 function registerPage() {
   const field = (name, label, type = 'text', required = true, attrs = '', wide = false) =>
@@ -762,7 +984,13 @@ function registerPage() {
       : `${field('pw', 'Password <span>(minimum 8 characters)</span>', 'password', true, 'minlength="8" autocomplete="new-password"')}${field('pwConfirm', 'Confirm password', 'password', true, 'minlength="8" autocomplete="new-password"', true)}`,
     coordinatorPasswords = ssoUser
       ? ''
-      : `${field('coordPw', 'Password', 'password', true, 'minlength="8" autocomplete="new-password"')}${field('coordPwConfirm', 'Confirm password', 'password', true, 'minlength="8" autocomplete="new-password"')}`;
+      : `${field('coordPw', 'Password', 'password', true, 'minlength="8" autocomplete="new-password"')}${field('coordPwConfirm', 'Confirm password', 'password', true, 'minlength="8" autocomplete="new-password"')}`,
+    hostPasswords = ssoUser
+      ? ''
+      : `${field('hostPw', 'Password (minimum 8 characters)', 'password', true, 'minlength="8" autocomplete="new-password"')}${field('hostPwConfirm', 'Confirm password', 'password', true, 'minlength="8" autocomplete="new-password"', true)}`,
+    supervisorPasswords = ssoUser
+      ? ''
+      : `${field('supervisorPw', 'Password (minimum 8 characters)', 'password', true, 'minlength="8" autocomplete="new-password"')}${field('supervisorPwConfirm', 'Confirm password', 'password', true, 'minlength="8" autocomplete="new-password"', true)}`;
   return `<div class="register-page"><section class="register-hero auth-hero"><div class="auth-brand landing-brand"><img class="landing-brand-badge" src="Image/Badge.jpeg" alt="LEAP badge"><img class="landing-brand-name" src="Image/Badge_name.png" alt="Limkokwing Entrepreneurship Acceleration Platform, Sierra Leone"></div>
 <div class="auth-title"><span class="auth-kicker">ACCOUNT REGISTRATION</span><h1>Begin your LEAP journey.</h1><p>Choose your account type and follow the steps for your role.</p></div>
 <button type="button" class="tutorial-trigger" data-a="tutorial">${ico('play')} Internship process tutorial</button>
@@ -771,6 +999,7 @@ function registerPage() {
 <form data-submit="register" class="register-fields">
 ${ssoUser ? `<div class="register-sso register-field-wide">${ico('shield')}<div><b>Signed in with Google</b><span>${esc(ssoUser.email)}</span></div><button class="btn ghost sm" type="button" data-a="googleUseAnother">Use another account</button></div>` : `<button class="google-button register-google register-field-wide" type="button" data-a="googleRegister"><span class="google-mark" aria-hidden="true">G</span>Continue with Google</button><div class="login-divider register-field-wide"><span>or register with email</span></div>`}
 <div class="register-field register-field-wide"><label for="register-accountType">Account type *</label><select id="register-accountType" name="accountType" data-change="registerAccountTypeChanged" required><option value="" selected disabled>Select account type</option><option value="student">Student — Limkokwing only</option><option value="coordinator">Coordinator</option><option value="supervisor">Academic Supervisor</option><option value="host">Host Organisation</option></select></div>
+${liveAuthConfigured() ? '<p class="register-note register-field-wide">We email a confirmation link to the address you enter. Open it, then sign in with your password.</p>' : ''}
 ${rolePanel('student', `<div class="register-student-notice register-field-wide">${ico('shield')}<p><b>Limkokwing students only.</b> Student accounts are for Limkokwing University of Creative Technology students. Your university number is <b>90500</b> followed by the last 4 digits of your student ID — 9 digits in total.</p></div>
 <div class="register-field"><label for="register-name">Full name *</label><input id="register-name" name="name" autocomplete="name" ${nameAttrs} required></div><div class="register-field"><label for="register-email">Email address *</label><input id="register-email" name="email" type="email" autocomplete="email" ${emailAttrs} required></div>
 <div class="register-field"><label for="register-no">Limkokwing university number *</label><input id="register-no" name="no" type="text" inputmode="numeric" pattern="90500[0-9]{4}" minlength="9" maxlength="9" title="Enter 90500 followed by the last 4 digits of your student ID" aria-describedby="register-no-hint" data-input="studentNumber" required><p class="register-field-hint" id="register-no-hint">90500 + the last 4 digits of your student ID (for example 905001234).</p></div>
@@ -779,12 +1008,19 @@ ${rolePanel('student', `<div class="register-student-notice register-field-wide"
 <div class="register-field"><label for="register-semester">Internship semester *</label><select id="register-semester" name="semester" required disabled><option value="" selected disabled>Choose programme type first</option></select></div>
 ${studentPasswords}`)}
 ${rolePanel('coordinator', `${field('coordinatorName', 'Full name')}${field('coordinatorEmail', 'Official Limkokwing email', 'email', true, emailAttrs)}${field('coordinatorStaffId', 'Staff ID')}${field('coordinatorPhone', 'Phone number', 'tel')}${field('coordinatorFacultyDepartment', 'Faculty or department')}${field('coordinatorJobTitle', 'Job title')}${coordinatorPasswords}${area('accessScope', 'Access scope (optional)', 'Faculties or programmes this coordinator manages')}<p class="register-note register-field-wide">Placements, accounts and student assignments are managed from the coordinator dashboard.</p>`)}
-${rolePanel('supervisor', `${field('academicName', 'Full name')}${field('academicEmail', 'Official Limkokwing email', 'email', true, emailAttrs)}${field('academicStaffId', 'Staff ID')}${field('academicPhone', 'Phone number', 'tel')}${field('academicFaculty', 'Faculty')}${field('academicDepartment', 'Department')}${field('academicJobTitle', 'Job title or academic rank')}${area('programmes', 'Programmes supervised', 'Enter one or more programmes, separated by commas', true)}<p class="register-note register-field-wide">Student assignments are managed by the coordinator after account approval.</p>`)}
-${rolePanel('host', `${ssoUser ? '' : `<div class="register-field"><label for="register-organizationMode">Organisation *</label><select id="register-organizationMode" name="organizationMode" data-change="registerHostModeChanged" required><option value="new" selected>Create a new organisation</option><option value="existing" ${hostOptions ? '' : 'disabled'}>Join an existing organisation</option></select></div>
+${rolePanel('supervisor', `${field('academicName', 'Full name')}${field('academicEmail', 'Official Limkokwing email', 'email', true, emailAttrs)}${field('academicStaffId', 'Staff ID')}${field('academicPhone', 'Phone number', 'tel')}${field('academicFaculty', 'Faculty')}${field('academicDepartment', 'Department')}${field('academicJobTitle', 'Job title or academic rank')}${area('programmes', 'Programmes supervised', 'Enter one or more programmes, separated by commas', true)}${supervisorPasswords}<p class="register-note register-field-wide">Student assignments are managed by the coordinator after account approval.</p>`)}
+${rolePanel('host', `${ssoUser || liveAuthConfigured() ? '' : `<div class="register-field"><label for="register-organizationMode">Organisation *</label><select id="register-organizationMode" name="organizationMode" data-change="registerHostModeChanged" required><option value="new" selected>Create a new organisation</option><option value="existing" ${hostOptions ? '' : 'disabled'}>Join an existing organisation</option></select></div>
 <div class="register-field" data-register-existing-host hidden><label for="register-existingHostId">Existing organisation *</label><select id="register-existingHostId" name="existingHostId" disabled><option value="" selected disabled>Select organisation</option>${hostOptions}</select></div>`}
 <div class="register-role-fields register-field-wide" data-register-new-host><div class="register-fields">${field('organizationName', 'Organisation name')}${field('sector', 'Industry or sector')}${field('organizationEmail', 'Organisation email', 'email')}${field('organizationPhone', 'Organisation phone', 'tel')}${field('address', 'Physical address', 'text', true, '', true)}${field('registrationNumber', 'Business registration number (optional)', 'text', false)}</div></div>
-<h3 class="register-subheading register-field-wide">Contact person</h3>${field('hostContactName', 'Full name')}${field('hostContactTitle', 'Job title')}${field('hostContactEmail', 'Email address', 'email', true, emailAttrs)}${field('hostContactPhone', 'Phone number', 'tel')}<p class="register-note register-field-wide">Assigned students and placements are managed by the coordinator. Multiple contact users may join one organisation.</p>`)}
+<h3 class="register-subheading register-field-wide">Contact person</h3>${field('hostContactName', 'Full name')}${field('hostContactTitle', 'Job title')}${field('hostContactEmail', 'Email address', 'email', true, emailAttrs)}${field('hostContactPhone', 'Phone number', 'tel')}${hostPasswords}<p class="register-note register-field-wide">Your account is created after the administrator approves this request. You will sign in with the email and password you enter here. Assigned students and placements are managed by the coordinator. Multiple contact users may join one organisation.</p>`)}
 <div class="register-actions"><button class="btn teal" data-register-submit disabled>Create account</button><a class="register-back" href="#/login">Already have an account? <b>Log in</b></a></div></form></div></section></div>`;
+}
+function confirmEmailPage() {
+  const email = R.q.email || '',
+    role = R.q.role || '',
+    review = role === 'host' || role === 'supervisor';
+  return `<div class="lform" style="min-height:100vh;background:var(--bg)"><div class="lbox" style="max-width:560px"><div class="brand" style="padding:0 0 16px;color:var(--navy2)"><div class="logo">L</div><div><b>Confirm your email</b><small style="color:var(--mut)">LEAP Internship Management System</small></div></div>
+<div class="card"><h2 style="margin-top:0">Check your inbox</h2><p>We sent a confirmation link to <b>${esc(email || 'your email address')}</b>. Open it to confirm your address and finish creating your account.</p><p class="sm muted">The email can take a minute to arrive. Check your spam folder if you do not see it.</p><p class="sm muted">${review ? 'After you confirm your address, a coordinator still has to approve your request before you can sign in.' : 'Once confirmed, sign in with the email and password you chose.'}</p><div class="actions"><button class="btn teal" type="button" data-a="resendconfirmation" data-email="${esc(email)}">Resend confirmation email</button><a class="btn ghost" href="#/login">Back to login</a></div></div></div></div>`;
 }
 function verifyPage() {
   const c = (R.q.c || '').toUpperCase();
@@ -853,7 +1089,7 @@ Object.assign(A, {
       student: ['STUDENT ACCOUNT', 'Create your student account', 'Limkokwing students register directly with their university number. Registry confirms credits and fee status after registration.', 'Create student account'],
       coordinator: ['COORDINATOR ACCOUNT', 'Create your coordinator account', 'Coordinators can register directly. Placement and account tools are available as soon as the account is created.', 'Create coordinator account'],
       supervisor: ['SUPERVISOR REQUEST', 'Request a supervisor account', 'An administrator must verify and approve this request before an invitation is sent.', 'Submit for administrator review'],
-      host: ['HOST ORGANISATION REQUEST', 'Request a host account', 'An administrator must verify and approve this request before an invitation is sent.', 'Submit for administrator review'],
+      host: ['HOST ORGANISATION REQUEST', 'Request a host account', 'An administrator must verify and approve this request. Choose the password you will use to sign in once it is approved.', 'Submit for administrator review'],
     }[role];
     if (copy) {
       document.getElementById('register-step').textContent = copy[0];
@@ -940,8 +1176,35 @@ Object.assign(A, {
     render();
     toast('Choose the Google account you want to register with.', 'ok');
   },
+  async googleLogin() {
+    const auth = window.LEAP_SUPABASE_AUTH;
+    if (!liveAuthConfigured() || !/^https?:$/.test(location.protocol) || !auth || typeof auth.beginOAuth !== 'function') {
+      toast('Google sign-in is not configured in this demo. Use the email login form.', 'err');
+      return;
+    }
+    try {
+      await auth.beginOAuth('google', { redirectTo: location.origin + location.pathname });
+    } catch (error) {
+      toast(error.message || 'Google sign-in is unavailable right now. Try again.', 'err');
+    }
+  },
   forgotPassword() {
     toast('Password recovery is not configured in this demo. Contact your LEAP administrator.', 'err');
+  },
+  async resendconfirmation(el) {
+    const email = (el.dataset.email || '').toLowerCase();
+    if (!email) return toast('Enter the email address you registered with.', 'err');
+    if (el.disabled) return;
+    el.disabled = true;
+    try {
+      await window.LEAP_SUPABASE_AUTH.resendConfirmation(email);
+      if (el.dataset.closemodal) closeModal();
+      toast(`Confirmation email sent to ${email}.`, 'ok');
+    } catch (error) {
+      toast(error.message || 'We could not resend the confirmation email.', 'err');
+    } finally {
+      el.disabled = false;
+    }
   },
   togglePassword(el) {
     const input = document.getElementById(el.getAttribute('aria-controls'));
@@ -967,7 +1230,7 @@ Object.assign(A, {
       toast('Welcome, ' + u.name.split(' ')[0], 'ok');
       return;
     }
-    if (!u && liveAuthConfigured()) {
+    if ((!u || !u.pw) && liveAuthConfigured()) {
       const submit = f.querySelector('button.btn.teal'),
         label = submit ? submit.textContent : '';
       if (submit) {
@@ -976,24 +1239,42 @@ Object.assign(A, {
       }
       try {
         const liveUser = await signInLiveAccount(e, p);
-        finishLiveLogin(liveUser);
+        if (liveUser) finishLiveLogin(liveUser);
         return;
       } catch (error) {
         if (submit) {
           submit.disabled = false;
           submit.textContent = label;
         }
+        if (error && /email not confirmed/i.test(error.message || '')) {
+          confirmEmailPrompt(e);
+          return;
+        }
         toast(
-          error && error.status === 400
-            ? 'Incorrect email or password, or the account is disabled.'
-            : (error && error.message) ||
-                'LEAP sign-in is unavailable. Demo accounts still work offline.',
+          u && !u.pw
+            ? 'This account was created with Google. Use "Continue with Google" above to sign in.'
+            : error && error.status === 400
+              ? 'Incorrect email or password, or the account is disabled.'
+              : (error && error.message) ||
+                  'LEAP sign-in is unavailable. Demo accounts still work offline.',
           'err',
         );
         return;
       }
     }
-    toast('Incorrect email or password, or the account is disabled.', 'err');
+    const pendingRequest = S.accountRequests.find(
+      (r) => r.email.toLowerCase() === e && ['pending', 'invited'].includes(r.status),
+    );
+    if (u && u.status === 'invited')
+      return toast('Your account has been approved but not activated yet. Ask the coordinator to activate it.', 'err');
+    if (pendingRequest)
+      return toast('Your account request is still awaiting administrator approval. You can log in once it is approved.', 'err');
+    toast(
+      u && !u.pw
+        ? 'This account was created with Google. Use "Continue with Google" to sign in.'
+        : 'Incorrect email or password, or the account is disabled.',
+      'err',
+    );
   },
   demo(el) {
     if (!el.value) return;
@@ -1035,6 +1316,7 @@ Object.assign(A, {
     if (!['student', 'coordinator', 'supervisor', 'host'].includes(role))
       return toast('Choose an account type before continuing.', 'err');
     if (GOOGLE_REG && GOOGLE_REG.email) return registerGoogleAccount(f, role);
+    if (liveAuthConfigured()) return registerLiveEmailAccount(f, role);
 
     if (role === 'student') {
       const name = V(f, 'name').trim(),
@@ -1060,7 +1342,7 @@ Object.assign(A, {
         return toast('Use a password of at least 8 characters and enter it the same way twice.', 'err');
       if (duplicateEmail(email) || S.users.some((user) => user.no === studentNumber))
         return toast('An account or request with this email or student number already exists.', 'err');
-      S.users.push({
+      const account = {
         id: Math.max(0, ...S.users.map((user) => +user.id || 0)) + 1,
         name,
         email,
@@ -1076,7 +1358,9 @@ Object.assign(A, {
         fees: false,
         academicIssues: false,
         gradeEligible: true,
-      });
+      };
+      S.users.push(account);
+      audit('student_registered', email);
       save();
       toast('Student account created. You can log in now.', 'ok');
       go('/login');
@@ -1092,6 +1376,9 @@ Object.assign(A, {
       return toast('Enter the required full name, valid email, phone number and job title.', 'err');
     if (duplicateEmail(email))
       return toast('An account or request already uses this email address.', 'err');
+    const hostPassword = role === 'host' ? f.elements.hostPw.value : '';
+    if (role === 'host' && (hostPassword.length < 8 || hostPassword !== f.elements.hostPwConfirm.value))
+      return toast('Use a password of at least 8 characters and enter it the same way twice.', 'err');
 
     if (role === 'coordinator') {
       const staffId = V(f, 'coordinatorStaffId').trim(),
@@ -1112,7 +1399,7 @@ Object.assign(A, {
         )
       )
         return toast('That Staff ID is already assigned or awaiting review.', 'err');
-      S.users.push({
+      const account = {
         id: Math.max(0, ...S.users.map((user) => +user.id || 0)) + 1,
         name,
         email,
@@ -1124,7 +1411,8 @@ Object.assign(A, {
         staffId,
         facultyDepartment,
         accessScope,
-      });
+      };
+      S.users.push(account);
       audit('coordinator_registered', email);
       save();
       toast('Coordinator account created. You can log in now.', 'ok');
@@ -1188,6 +1476,7 @@ Object.assign(A, {
         request.hostId = existingHost.id;
       }
     }
+    if (role === 'host') request.pw = hostPassword;
     if (request.staffId) {
       const duplicateStaffId =
         S.users.some((user) => user.staffId && user.staffId.toLowerCase() === request.staffId.toLowerCase()) ||
@@ -1202,7 +1491,12 @@ Object.assign(A, {
     S.accountRequests.push(request);
     audit('account_request_submitted', `${role}: ${email}`);
     save();
-    toast('Request submitted. An administrator must verify and approve it before access is granted.', 'ok');
+    toast(
+      role === 'host'
+        ? 'Request submitted. Once the administrator approves it, log in with the email and password you chose.'
+        : 'Request submitted. An administrator will review it; you will be able to sign in once approved.',
+      'ok',
+    );
     go('/login');
   },
   verify(f) {
@@ -1265,7 +1559,8 @@ document.addEventListener('click', (e) => {
   if (!el) return;
   const f = A[el.dataset.a];
   if (!f) return;
-  if (el.tagName !== 'A' || el.dataset.a === 'reset') e.preventDefault();
+  const backdropClick = el.dataset.a === 'bg' && e.target !== el;
+  if (!backdropClick && (el.tagName !== 'A' || el.dataset.a === 'reset')) e.preventDefault();
   f(el, e);
 });
 document.addEventListener('submit', (e) => {

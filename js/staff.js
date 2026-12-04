@@ -68,7 +68,7 @@ pg('admin/applications', 'Applications', () => {
         `<b>${esc(s.name)}</b><div class="sm muted">${esc(s.no)}</div>`,
         esc(s.prog),
         s.semester,
-        badge(a.elig),
+        a.status === 'submitted' && a.elig !== 'eligible' ? badge('pending_verification') : badge(a.elig),
         badge(a.status),
         fmtD(a.at),
         `<button class="btn sm" data-a="reviewapp" data-id="${a.id}">Open</button>`,
@@ -89,32 +89,54 @@ A.reviewapp = (el) => {
       .join(' ');
   modal(
     'Review application #' + a.id,
-    `<div class="row"><div><span class="sub">Student</span><br><b>${esc(s.name)}</b><br><span class="sm muted">${esc(s.no)}</span></div><div><span class="sub">Programme</span><br>${esc(s.prog)}<br>Semester ${s.semester}, ${s.credits} credits</div><div><span class="sub">Fees</span><br>${s.fees ? 'Cleared' : '<b style="color:var(--red)">Not cleared</b>'}</div></div>
-<h3 class="mt">Automatic eligibility check ${badge(a.elig)}</h3>${a.reasons.length ? `<ul style="color:var(--red)">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="muted">All eligibility tests passed.</p>'}<p><b>Statement:</b> ${esc(a.note)}</p><p class="sm muted">Preferred: ${esc(a.sector || '-')} / ${a.prefHost ? esc(H(a.prefHost).name) : 'no preference'} &middot; Documents: ${a.docs.map(esc).join(', ')}</p><div class="actions">${uploadedDocs || '<span class="sm muted">Seeded demo documents are listed by filename; no binary files are attached.</span>'}</div>
-${a.status === 'submitted' && ME.role === 'admin' ? `<form data-submit="decideapp" data-id="${a.id}"><label>Comments (required when returning)</label><textarea name="c"></textarea><div class="actions"><button class="btn teal" data-mode="approve">${ico('check')}Approve</button><button class="btn red" data-mode="return">Return with reasons</button></div></form>` : `<p>${badge(a.status)} ${esc(a.comments || '')}</p>${a.status === 'submitted' ? '<p class="sub">Only the LEAP Coordinator/Management profile can approve or return this application.</p>' : ''}`}`,
+    `<div class="row"><div><span class="sub">Student</span><br><b>${esc(s.name)}</b><br><span class="sm muted">${esc(s.no)}</span></div><div><span class="sub">Programme</span><br>${esc(s.prog)}<br>Semester ${s.semester}, ${s.credits} credits on record</div><div><span class="sub">Fees</span><br>${s.fees ? 'Cleared on record' : '<b style="color:var(--red)">Not cleared on record</b>'}</div></div>
+<h3 class="mt">Automatic eligibility check ${a.status === 'submitted' && a.elig !== 'eligible' ? badge('pending_verification') : badge(a.elig)}</h3><p class="sub">Based on the registry record. Check the uploaded transcript and fee receipt below before deciding.</p>${a.reasons.length ? `<ul style="color:var(--red)">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="muted">All eligibility tests passed.</p>'}<p><b>Statement:</b> ${esc(a.note)}</p><p class="sm muted">Preferred: ${esc(a.sector || '-')} / ${a.prefHost ? esc(H(a.prefHost).name) : 'no preference'} &middot; Documents: ${a.docs.map(esc).join(', ')}</p><div class="actions">${uploadedDocs || '<span class="sm muted">Seeded demo documents are listed by filename; no binary files are attached.</span>'}</div>
+${a.status === 'submitted' && ME.role === 'admin' ? `<form data-submit="decideapp" data-id="${a.id}"><h3 class="mt">Registry verification</h3><p class="sub">Open the uploaded CV, transcript and fee receipt, then confirm the student's record. Approving saves the verified credits and fee status to the student profile.</p><div class="row"><div><label>Credits earned (verified from transcript)</label><input type="number" name="credits" min="0" max="500" step="1" value="${s.credits}"><div class="sub">Minimum ${S.settings.minCredits} credits required.</div></div><div><label><input type="checkbox" name="fees" ${s.fees ? 'checked' : ''}> Fee receipt checked &mdash; tuition cleared</label></div></div><label><input type="checkbox" name="docsok"> CV, transcript and fee receipt verified as authentic</label><label>Comments (required when returning)</label><textarea name="c"></textarea><div class="actions"><button class="btn teal" data-mode="approve">${ico('check')}Approve</button><button class="btn red" data-mode="return">Return with reasons</button></div></form>` : `<p>${badge(a.status)} ${esc(a.comments || '')}</p>${a.status === 'submitted' ? '<p class="sub">Only the LEAP Coordinator/Management profile can approve or return this application.</p>' : ''}`}`,
     true,
   );
 };
 A.decideapp = (f) => {
   const a = S.apps.find((x) => x.id === +f.dataset.id),
+    s = U(a.studentId),
     c = V(f, 'c'),
     mode = f.dataset.mode;
   if (mode === 'return' && !c) return toast('Give reasons when returning an application.', 'err');
   if (!mode) return;
+  if (mode === 'approve') {
+    const credits = parseInt(f.elements.credits.value, 10),
+      fees = f.elements.fees.checked,
+      docsOk = f.elements.docsok.checked;
+    if (!docsOk)
+      return toast('Confirm that the CV, transcript and fee receipt are authentic before approving.', 'err');
+    if (!Number.isFinite(credits) || credits < 0)
+      return toast('Enter the credits earned shown on the transcript.', 'err');
+    if (!fees) return toast('Cannot approve: the fee receipt does not show tuition is cleared.', 'err');
+    const verified = Object.assign({}, s, { credits, fees: true }),
+      remaining = eligibility(verified).filter((x) => !x.ok);
+    if (remaining.length)
+      return toast('Cannot approve: ' + remaining.map((x) => x.t).join('; ') + '.', 'err');
+    s.credits = credits;
+    s.fees = true;
+    s.verifiedBy = ME.id;
+    s.verifiedAt = new Date().toISOString();
+    a.elig = 'eligible';
+    a.reasons = [];
+    a.verified = { by: ME.id, at: s.verifiedAt, credits, fees: true };
+  }
   a.status = mode === 'approve' ? 'approved' : 'returned';
   a.comments = c;
   a.by = ME.id;
   notify(
     a.studentId,
     mode === 'approve'
-      ? 'Your internship application was approved.'
+      ? 'Your internship application was approved. Your credits and fee status were verified by the coordinator.'
       : 'Your application was returned. Please read the comments and resubmit.',
     '/student/apply',
   );
-  audit('application_' + a.status, 'application ' + a.id);
+  audit(mode === 'approve' ? 'application_approved' : 'application_returned', 'application ' + a.id);
   save();
   closeModal();
-  toast(mode === 'approve' ? 'Application approved.' : 'Application returned.', 'ok');
+  toast(mode === 'approve' ? 'Application approved and student record verified.' : 'Application returned.', 'ok');
   render();
 };
 pg('admin/placements', 'Placements', () => {
@@ -818,15 +840,18 @@ function staffAccountForm(user, isNew, requestId = '', lockRole = false) {
       `<h3>${heading}</h3><div class="row">${accountInput(`${prefix}Name`, 'Full name', user.name, 'text', true)}${accountInput(`${prefix}Email`, 'Official Limkokwing email', user.email, 'email', true, !isNew)}${accountInput(`${prefix}StaffId`, 'Staff ID', user.staffId, 'text', true)}${accountInput(`${prefix}Phone`, 'Phone number', user.phone, 'tel', true)}${staff ? accountInput(`${prefix}Faculty`, 'Faculty', user.faculty, 'text', true) + accountInput(`${prefix}Department`, 'Department', user.department, 'text', true) : accountInput(`${prefix}FacultyDepartment`, 'Faculty or department', user.facultyDepartment || user.department, 'text', true)}${accountInput(`${prefix}JobTitle`, 'Job title or academic rank', user.jobTitle, 'text', true)}${showScope ? `<div><label>Access scope (optional)</label><textarea name="accessScope" placeholder="Faculties or programmes this coordinator manages">${esc((user.accessScope || []).join(', '))}</textarea></div>` : ''}${staff ? `<div><label>Programmes supervised *</label><textarea name="programmes" required placeholder="Enter one or more programmes, separated by commas">${esc((user.programmes || []).join(', '))}</textarea></div>` : ''}</div>`,
     hostSelectValue = isNew ? '__new__' : String(user.hostId || '__new__'),
     hostSelectChoices = [...(isNew ? [['__new__', 'Create a new host organisation']] : []), ...S.hosts.map((host) => [String(host.id), host.name])],
-    hostFields = `<h3>Host organisation account</h3><div><label>Organisation *</label><select name="hostOrganization" data-change="hostOrganizationChanged" required>${accountOptions(hostSelectValue, hostSelectChoices)}</select></div><div data-host-summary class="sm muted"></div><div data-new-host-fields><div class="row">${accountInput('organizationName', 'Organisation name', user.organizationName, 'text', true)}${accountInput('sector', 'Industry or sector', user.sector, 'text', true)}${accountInput('organizationEmail', 'Organisation email', user.organizationEmail, 'email', true)}${accountInput('organizationPhone', 'Organisation phone', user.organizationPhone, 'tel', true)}${accountInput('address', 'Physical address', user.address, 'text', true)}${accountInput('registrationNumber', 'Business registration number (optional)', user.registrationNumber)}</div></div><h3>Contact person</h3><div class="row">${accountInput('hostContactName', 'Contact person full name', user.name, 'text', true)}${accountInput('hostContactTitle', 'Contact person job title', user.jobTitle, 'text', true)}${accountInput('hostContactEmail', 'Contact person email (invitation address)', user.email, 'email', true, !isNew)}${accountInput('hostContactPhone', 'Contact person phone', user.phone, 'tel', true)}</div><p class="sm muted">After invitation, manage this organisation’s assigned students and placements from the coordinator placement workflow. Multiple host users can share one organisation.</p>`;
-  const statusField = isNew
-    ? '<p class="sm muted">The account will remain invited until the recipient accepts the invitation and a coordinator activates it.</p>'
-    : `<div><label>Account status</label><select name="status">${accountOptions(user.status, [['active', 'Active'], ['invited', 'Invitation pending'], ['disabled', 'Deactivated']])}</select></div>`;
+    hostFields = `<h3>Host organisation account</h3><div><label>Organisation *</label><select name="hostOrganization" data-change="hostOrganizationChanged" required>${accountOptions(hostSelectValue, hostSelectChoices)}</select></div><div data-host-summary class="sm muted"></div><div data-new-host-fields><div class="row">${accountInput('organizationName', 'Organisation name', user.organizationName, 'text', true)}${accountInput('sector', 'Industry or sector', user.sector, 'text', true)}${accountInput('organizationEmail', 'Organisation email', user.organizationEmail, 'email', true)}${accountInput('organizationPhone', 'Organisation phone', user.organizationPhone, 'tel', true)}${accountInput('address', 'Physical address', user.address, 'text', true)}${accountInput('registrationNumber', 'Business registration number (optional)', user.registrationNumber)}</div></div><h3>Contact person</h3><div class="row">${accountInput('hostContactName', 'Contact person full name', user.name, 'text', true)}${accountInput('hostContactTitle', 'Contact person job title', user.jobTitle, 'text', true)}${accountInput('hostContactEmail', 'Contact person email (sign-in address)', user.email, 'email', true, !isNew)}${accountInput('hostContactPhone', 'Contact person phone', user.phone, 'tel', true)}</div><p class="sm muted">After approval, manage this organisation’s assigned students and placements from the coordinator placement workflow. Multiple host users can share one organisation.</p>`;
+  const registeredWithPassword = isNew && !!user.pw,
+    statusField = isNew
+      ? registeredWithPassword
+        ? '<p class="sm muted">The contact chose a password at registration. Approving creates an active account they can sign in to immediately.</p>'
+        : '<p class="sm muted">The account will remain invited until the recipient accepts the invitation and a coordinator activates it.</p>'
+      : `<div><label>Account status</label><select name="status">${accountOptions(user.status, [['active', 'Active'], ['invited', 'Invitation pending'], ['disabled', 'Deactivated']])}</select></div>`;
   return `<form data-submit="saveuser" data-id="${isNew ? '' : user.id || ''}" data-request-id="${requestId}" data-kind="staff"><div class="row">${roleField}</div>
 ${panel('admin', identity(false, 'Coordinator details', true, 'coordinator'))}
 ${panel('supervisor,lecturer', identity(true, role === 'lecturer' ? 'Lecturer details' : 'Academic supervisor details', false, 'academic'))}
 ${panel('host', hostFields)}
-${!isNew ? `<div class="row">${statusField}</div>` : statusField}<div class="actions"><button class="btn teal">${isNew ? 'Send invitation' : 'Save account details'}</button></div></form>`;
+${!isNew ? `<div class="row">${statusField}</div>` : statusField}<div class="actions"><button class="btn teal">${isNew ? (registeredWithPassword ? 'Approve account' : 'Send invitation') : 'Save account details'}</button></div></form>`;
 }
 pg(
   'admin/users',
@@ -851,7 +876,7 @@ pg(
         esc(ROLES[request.role === 'coordinator' ? 'admin' : request.role]),
         `<span class="sm">${esc(request.staffId || (request.role === 'host' ? H(request.hostId)?.name || request.organizationName : ''))}</span>`,
         `<span class="sm">${fmtDT(request.createdAt)}</span>`,
-        `<button class="btn sm teal" data-a="reviewAccountRequest" data-id="${request.id}">Review &amp; invite</button> <button class="btn sm ghost" data-a="rejectAccountRequest" data-id="${request.id}">Decline</button>`,
+        `<button class="btn sm teal" data-a="reviewAccountRequest" data-id="${request.id}">${request.pw ? 'Review &amp; approve' : 'Review &amp; invite'}</button> <button class="btn sm ghost" data-a="rejectAccountRequest" data-id="${request.id}">Decline</button>`,
       ]),
       'No requests waiting for review.',
     )}</div>` : ''}<div class="card"><div class="hd"><h2>${query ? `${users.length} matching accounts` : `${S.users.length} accounts`}</h2><div style="display:flex;align-items:center;gap:12px"><span class="sub">${activeUsers} active &middot; ${invitedUsers} awaiting invitation</span><button class="btn teal" data-a="edituser">${ico('plus')}Invite staff account</button></div></div>${tbl(
@@ -978,7 +1003,7 @@ Object.assign(A, {
         programmes: request.programmes || [],
         accessScope: request.accessScope || [],
       };
-    modal('Verify staff request and invite', staffAccountForm(user, true, request.id, true), true);
+    modal(request.pw ? 'Verify request and approve account' : 'Verify staff request and invite', staffAccountForm(user, true, request.id, true), true);
     A.accountRoleChanged($('#modal [name=role]'));
     const hostControl = $('#modal [name=hostOrganization]');
     if (hostControl) {
@@ -1198,12 +1223,16 @@ Object.assign(A, {
       if (invite && invite.organizationId) organisation.profileId = invite.organizationId;
       S.hosts.push(organisation);
     }
+    const request = form.dataset.requestId
+      ? S.accountRequests.find((item) => item.id === +form.dataset.requestId)
+      : null,
+      approvedPassword = request && request.pw ? request.pw : '';
     const account = {
       id: Math.max(0, ...S.users.map((user) => +user.id || 0)) + 1,
       name,
       email,
       role,
-      status: 'invited',
+      status: approvedPassword ? 'active' : 'invited',
       invitedAt: new Date().toISOString(),
       phone,
       jobTitle,
@@ -1216,19 +1245,24 @@ Object.assign(A, {
       profileId: invite && invite.profileId,
       hostOrgProfileId: invite && invite.organizationId,
     };
+    if (approvedPassword) account.pw = approvedPassword;
     S.users.push(account);
-    if (form.dataset.requestId) {
-      const request = S.accountRequests.find((item) => item.id === +form.dataset.requestId);
-      if (request) {
-        request.status = 'invited';
-        request.accountId = account.id;
-        request.reviewedAt = new Date().toISOString();
-      }
+    if (request) {
+      request.status = approvedPassword ? 'approved' : 'invited';
+      request.accountId = account.id;
+      request.reviewedAt = new Date().toISOString();
     }
     audit('staff_invited', `${role}: ${email}`);
     save();
     closeModal();
-    toast(invite ? `Invitation sent to ${email}.` : `Demo invitation recorded for ${email}; no email was sent.`, 'ok');
+    toast(
+      approvedPassword
+        ? 'Account approved. The contact can now log in with the password they chose.'
+        : invite
+          ? `Invitation sent to ${email}.`
+          : `Demo invitation recorded for ${email}; no email was sent.`,
+      'ok',
+    );
     render();
   },
   async toguser(el) {

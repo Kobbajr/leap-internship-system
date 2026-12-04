@@ -91,6 +91,34 @@
     restored = true;
     return result;
   };
+  const signUp = async (email, password, metadata = {}, redirectTo = '') => {
+    if (typeof fetch !== 'function') throw new Error('This browser cannot contact Supabase.');
+    if (!base() || !config().anonKey) throw new Error('Live Supabase registration is not configured.');
+    const target = redirectTo ? `signup?redirect_to=${encodeURIComponent(redirectTo)}` : 'signup';
+    const response = await fetch(`${base()}/auth/v1/${target}`, {
+      method: 'POST',
+      headers: { apikey: config().anonKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, data: metadata }),
+    });
+    if (!response.ok) throw await errorMessage(response);
+    const payload = await response.json();
+    if (payload && payload.access_token) {
+      storeSession(payload);
+      restored = true;
+      return { session: session, user: payload.user || null };
+    }
+    return { session: null, user: payload.user || (payload && payload.id ? payload : null) };
+  };
+  const resendConfirmation = async (email) => {
+    if (!base() || !config().anonKey) throw new Error('Live Supabase registration is not configured.');
+    const response = await fetch(`${base()}/auth/v1/resend`, {
+      method: 'POST',
+      headers: { apikey: config().anonKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'signup', email }),
+    });
+    if (!response.ok) throw await errorMessage(response);
+    return true;
+  };
   const oauthRedirectUrl = () => location.origin + location.pathname;
   const beginOAuth = async (provider, options = {}) => {
     if (!base() || !config().anonKey) throw new Error('Live Supabase sign-in is not configured.');
@@ -178,6 +206,8 @@
 
   window.LEAP_SUPABASE_AUTH = Object.freeze({
     signIn,
+    signUp,
+    resendConfirmation,
     beginOAuth,
     completeRedirect,
     signOut,

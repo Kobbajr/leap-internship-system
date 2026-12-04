@@ -89,11 +89,11 @@ pg('student/apply', 'Internship Application', () => {
   const app = myApp(ME.id),
     el = eligibility(ME),
     canEdit = !app || app.status === 'returned';
-  const checks = `<div class="card"><div class="hd"><h2>Eligibility check</h2><span class="sub">Rules set by the administrator</span></div>${el.map((c) => `<div style="display:flex;gap:10px;align-items:center;padding:6px 0">${ico(c.ok ? 'check' : 'x', `style="width:20px;height:20px;color:${c.ok ? 'var(--accent)' : 'var(--red)'}"`)}<span>${esc(c.t)}</span></div>`).join('')}<p class="sub mt">Required documents (CV and transcript) are checked when you submit.</p></div>`;
+  const checks = `<div class="card"><div class="hd"><h2>Eligibility check</h2><span class="sub">Rules set by the administrator</span></div>${el.map((c) => `<div style="display:flex;gap:10px;align-items:center;padding:6px 0">${ico(c.ok ? 'check' : 'x', `style="width:20px;height:20px;color:${c.ok ? 'var(--accent)' : 'var(--red)'}"`)}<span>${esc(c.t)}</span></div>`).join('')}<p class="sub mt">Required documents (CV, transcript and fee receipt) are checked when you submit.</p></div>`;
   let sum = '';
   if (app)
-    sum = `<div class="card"><div class="hd"><h2>Application status</h2>${badge(app.status)}</div><div class="row"><div><span class="sub">Submitted</span><br>${fmtD(app.at)}</div><div><span class="sub">Preferred sector</span><br>${esc(app.sector || '-')}</div><div><span class="sub">Preferred host</span><br>${app.prefHost ? esc(H(app.prefHost).name) : 'No preference'}</div><div><span class="sub">Eligibility check</span><br>${badge(app.elig)}</div></div>
-${app.reasons.length ? `<ul style="color:var(--red);margin:12px 0 0">${app.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}${app.comments ? `<p class="mt"><b>Coordinator's comments:</b> ${esc(app.comments)}</p>` : ''}<p class="mt sub">Documents: ${app.docs.map(esc).join(', ')}</p></div>`;
+    sum = `<div class="card"><div class="hd"><h2>Application status</h2>${badge(app.status)}</div><div class="row"><div><span class="sub">Submitted</span><br>${fmtD(app.at)}</div><div><span class="sub">Preferred sector</span><br>${esc(app.sector || '-')}</div><div><span class="sub">Preferred host</span><br>${app.prefHost ? esc(H(app.prefHost).name) : 'No preference'}</div><div><span class="sub">Eligibility</span><br>${app.status === 'submitted' && app.elig !== 'eligible' ? badge('pending_verification') : badge(app.elig)}</div></div>
+${app.reasons.length ? `<p class="mt sub">${app.status === 'submitted' ? 'These points are on your registry record. The coordinator checks them against your uploaded transcript and fee receipt:' : ''}</p><ul style="color:var(--red);margin:4px 0 0">${app.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}${app.comments ? `<p class="mt"><b>Coordinator's comments:</b> ${esc(app.comments)}</p>` : ''}<p class="mt sub">Documents: ${app.docs.map(esc).join(', ')}</p></div>`;
   const form = canEdit
     ? `<div class="card"><div class="hd"><h2>${app ? 'Correct and resubmit' : 'New application'}</h2></div><form data-submit="apply"><div class="row"><div><label>Preferred sector</label><input name="sector" placeholder="e.g. Telecommunications" value="${esc(app ? app.sector : '')}"></div>
 <div><label>Preferred host organisation (optional)</label><select name="host"><option value="">No preference</option>${S.hosts
@@ -103,7 +103,8 @@ ${app.reasons.length ? `<ul style="color:var(--red);margin:12px 0 0">${app.reaso
             `<option value="${h.id}" ${app && app.prefHost === h.id ? 'selected' : ''}>${esc(h.name)}</option>`,
         )
         .join('')}</select></div></div>
-<label>Why do you want this internship?</label><textarea name="note" required>${esc(app ? app.note : '')}</textarea><div class="row"><div><label>CV *</label><input type="file" name="cv" accept=".pdf,.doc,.docx"></div><div><label>Transcript *</label><input type="file" name="transcript" accept=".pdf,.doc,.docx"></div><div><label>Fee statement</label><input type="file" name="fee" accept=".pdf,.doc,.docx"></div></div>
+<label>Why do you want this internship?</label><textarea name="note" required>${esc(app ? app.note : '')}</textarea><div class="row"><div><label>CV *</label><input type="file" name="cv" accept=".pdf,.doc,.docx"></div><div><label>Transcript *</label><input type="file" name="transcript" accept=".pdf,.doc,.docx"></div><div><label>Fee receipt *</label><input type="file" name="fee" accept=".pdf,.doc,.docx"></div></div>
+<div class="sub">The fee receipt must show your tuition is cleared. The coordinator checks it during verification.</div>
 <div class="actions"><button class="btn teal">Submit application</button></div></form></div>`
     : '';
   return `<div class="grid g32"><div>${sum}${form}</div><div>${checks}</div></div>`;
@@ -117,12 +118,17 @@ Object.assign(A, {
       old = myApp(ME.id);
     if (note.length < 30)
       return toast('Write at least 30 characters about why you want this internship.', 'err');
-    const docs = old && old.status === 'returned' ? old.docs.slice() : [];
-    if (cv) docs.push(cv.name);
-    if (tr) docs.push(tr.name);
-    if (fee) docs.push(fee.name);
-    if (!(cv || (old && old.docs.length)) || !(tr || (old && old.docs.length)))
+    const hasStored = (kind) => !!(old && old.documentFiles && old.documentFiles[kind]);
+    if (!(cv || hasStored('cv')) || !(tr || hasStored('transcript')))
       return toast('CV and transcript are required.', 'err');
+    if (!(fee || hasStored('fee')))
+      return toast('Fee receipt is required. Upload the receipt showing your tuition is cleared.', 'err');
+    const docs = Array.from(
+      new Set([
+        ...(old && old.status === 'returned' ? old.docs : []),
+        ...[cv, tr, fee].filter(Boolean).map((x) => x.name),
+      ]),
+    );
     const uploads = { cv, transcript: tr, fee },
       documentFiles = Object.assign({}, old && old.documentFiles);
     for (const [kind, file] of Object.entries(uploads)) {
@@ -142,11 +148,9 @@ Object.assign(A, {
     const reasons = eligibility(ME)
       .filter((c) => !c.ok)
       .map((c) =>
-        c.t.endsWith('not cleared')
-          ? 'Tuition fees are not cleared.'
-          : c.t.startsWith('Already')
-            ? 'The student already holds an approved internship placement.'
-            : `Requirement not met: ${c.t}.`,
+        c.t.startsWith('Already')
+          ? 'The student already holds an approved internship placement.'
+          : `To be verified by the coordinator: ${c.t}.`,
       );
     const rec = {
       sector: V(f, 'sector'),
