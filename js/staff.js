@@ -1366,9 +1366,13 @@ pg(
     )}</div>`,
 );
 /* ================= start ================= */
-load();
+function bootApp() {
+  load();
+  startSplashScreen();
+  handleOAuthReturn();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootApp);
+else bootApp();
 window.addEventListener('online', () => {
   if (!NET) A.net();
 });
-handleOAuthReturn();
-startSplashScreen();

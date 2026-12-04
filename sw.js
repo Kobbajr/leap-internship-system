@@ -1,4 +1,4 @@
-const CACHE = 'leap-static-v7';
+const CACHE = 'leap-static-v8';
 const PRECACHE = [
   '/',
   '/index.html',
