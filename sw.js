@@ -1,4 +1,4 @@
-const CACHE = 'leap-static-v9';
+const CACHE = 'leap-static-v11';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -11,6 +11,7 @@ const PRECACHE = [
   '/js/auth.js',
   '/js/config.js',
   '/js/supabase.js',
+  '/js/live-data.js',
   '/js/engagement.js',
   '/js/vendor/qrcode.js',
   '/icons/icon.svg',

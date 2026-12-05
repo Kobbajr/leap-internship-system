@@ -154,9 +154,14 @@ function finishLiveLogin(user) {
   } catch (x) {}
   audit('login', user.email);
   save();
-  go(`/${user.role}/dashboard`);
-  render();
-  toast('Welcome, ' + firstName(user.name), 'ok');
+  const ready = window.LEAP_LIVE
+    ? window.LEAP_LIVE.refresh().catch((error) => console.warn('Live data refresh failed:', error))
+    : Promise.resolve();
+  return ready.then(() => {
+    go(`/${user.role}/dashboard`);
+    render();
+    toast('Welcome, ' + firstName(user.name), 'ok');
+  });
 }
 async function signInLiveAccount(email, password) {
   const auth = window.LEAP_SUPABASE_AUTH;
@@ -1581,4 +1586,5 @@ document.addEventListener('change', (e) => {
 window.addEventListener('hashchange', () => {
   navOpen = false;
   render();
+  if (window.LEAP_LIVE) window.LEAP_LIVE.maybeRefresh();
 });

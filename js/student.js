@@ -97,7 +97,7 @@ ${app.reasons.length ? `<p class="mt sub">${app.status === 'submitted' ? 'These 
   const form = canEdit
     ? `<div class="card"><div class="hd"><h2>${app ? 'Correct and resubmit' : 'New application'}</h2></div><form data-submit="apply"><div class="row"><div><label>Preferred sector</label><input name="sector" placeholder="e.g. Telecommunications" value="${esc(app ? app.sector : '')}"></div>
 <div><label>Preferred host organisation (optional)</label><select name="host"><option value="">No preference</option>${S.hosts
-        .filter((h) => h.status === 'active')
+        .filter((h) => h.status === 'active' && (!ME.live || h.live))
         .map(
           (h) =>
             `<option value="${h.id}" ${app && app.prefHost === h.id ? 'selected' : ''}>${esc(h.name)}</option>`,
@@ -163,7 +163,20 @@ Object.assign(A, {
       documentFiles,
       comments: '',
     };
-    if (old && old.status === 'returned') Object.assign(old, rec);
+    const resubmit = !!(old && old.status === 'returned');
+    if (ME.live && window.LEAP_LIVE) {
+      try {
+        const row = await window.LEAP_LIVE.submitApplication({
+          ...rec,
+          serverId: resubmit ? old.serverId || null : null,
+        });
+        if (row && row.id) rec.serverId = row.id;
+      } catch (error) {
+        console.error('Application sync failed:', error);
+        return toast('The application could not reach the LEAP server. Check your connection and try again.', 'err');
+      }
+    }
+    if (resubmit) Object.assign(old, rec);
     else S.apps.push({ id: nid('a'), studentId: ME.id, at: new Date().toISOString(), ...rec });
     notifyRole('admin', `New internship application from ${ME.name}`, '/admin/applications');
     audit('application_submitted', ME.name);

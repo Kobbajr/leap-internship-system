@@ -90,18 +90,19 @@ A.reviewapp = (el) => {
   modal(
     'Review application #' + a.id,
     `<div class="row"><div><span class="sub">Student</span><br><b>${esc(s.name)}</b><br><span class="sm muted">${esc(s.no)}</span></div><div><span class="sub">Programme</span><br>${esc(s.prog)}<br>Semester ${s.semester}, ${s.credits} credits on record</div><div><span class="sub">Fees</span><br>${s.fees ? 'Cleared on record' : '<b style="color:var(--red)">Not cleared on record</b>'}</div></div>
-<h3 class="mt">Automatic eligibility check ${a.status === 'submitted' && a.elig !== 'eligible' ? badge('pending_verification') : badge(a.elig)}</h3><p class="sub">Based on the registry record. Check the uploaded transcript and fee receipt below before deciding.</p>${a.reasons.length ? `<ul style="color:var(--red)">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="muted">All eligibility tests passed.</p>'}<p><b>Statement:</b> ${esc(a.note)}</p><p class="sm muted">Preferred: ${esc(a.sector || '-')} / ${a.prefHost ? esc(H(a.prefHost).name) : 'no preference'} &middot; Documents: ${a.docs.map(esc).join(', ')}</p><div class="actions">${uploadedDocs || '<span class="sm muted">Seeded demo documents are listed by filename; no binary files are attached.</span>'}</div>
+<h3 class="mt">Automatic eligibility check ${a.status === 'submitted' && a.elig !== 'eligible' ? badge('pending_verification') : badge(a.elig)}</h3><p class="sub">Based on the registry record. Check the uploaded transcript and fee receipt below before deciding.</p>${a.reasons.length ? `<ul style="color:var(--red)">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : '<p class="muted">All eligibility tests passed.</p>'}<p><b>Statement:</b> ${esc(a.note)}</p><p class="sm muted">Preferred: ${esc(a.sector || '-')} / ${a.prefHost ? esc(H(a.prefHost).name) : 'no preference'} &middot; Documents: ${a.docs.map(esc).join(', ')}</p><div class="actions">${uploadedDocs || (a.live ? '<span class="sm muted">The student uploaded these documents; only their file names are synced to the server.</span>' : '<span class="sm muted">Seeded demo documents are listed by filename; no binary files are attached.</span>')}</div>
 ${a.status === 'submitted' && ME.role === 'admin' ? `<form data-submit="decideapp" data-id="${a.id}"><h3 class="mt">Registry verification</h3><p class="sub">Open the uploaded CV, transcript and fee receipt, then confirm the student's record. Approving saves the verified credits and fee status to the student profile.</p><div class="row"><div><label>Credits earned (verified from transcript)</label><input type="number" name="credits" min="0" max="500" step="1" value="${s.credits}"><div class="sub">Minimum ${S.settings.minCredits} credits required.</div></div><div><label><input type="checkbox" name="fees" ${s.fees ? 'checked' : ''}> Fee receipt checked &mdash; tuition cleared</label></div></div><label><input type="checkbox" name="docsok"> CV, transcript and fee receipt verified as authentic</label><label>Comments (required when returning)</label><textarea name="c"></textarea><div class="actions"><button class="btn teal" data-mode="approve">${ico('check')}Approve</button><button class="btn red" data-mode="return">Return with reasons</button></div></form>` : `<p>${badge(a.status)} ${esc(a.comments || '')}</p>${a.status === 'submitted' ? '<p class="sub">Only the LEAP Coordinator/Management profile can approve or return this application.</p>' : ''}`}`,
     true,
   );
 };
-A.decideapp = (f) => {
+A.decideapp = async (f) => {
   const a = S.apps.find((x) => x.id === +f.dataset.id),
     s = U(a.studentId),
     c = V(f, 'c'),
     mode = f.dataset.mode;
   if (mode === 'return' && !c) return toast('Give reasons when returning an application.', 'err');
   if (!mode) return;
+  let verified = null;
   if (mode === 'approve') {
     const credits = parseInt(f.elements.credits.value, 10),
       fees = f.elements.fees.checked,
@@ -111,21 +112,44 @@ A.decideapp = (f) => {
     if (!Number.isFinite(credits) || credits < 0)
       return toast('Enter the credits earned shown on the transcript.', 'err');
     if (!fees) return toast('Cannot approve: the fee receipt does not show tuition is cleared.', 'err');
-    const verified = Object.assign({}, s, { credits, fees: true }),
-      remaining = eligibility(verified).filter((x) => !x.ok);
+    const remaining = eligibility(Object.assign({}, s, { credits, fees: true })).filter((x) => !x.ok);
     if (remaining.length)
       return toast('Cannot approve: ' + remaining.map((x) => x.t).join('; ') + '.', 'err');
-    s.credits = credits;
+    verified = { credits, fees: true, at: new Date().toISOString(), by: ME.profileId || ME.id };
+  }
+  if (ME.live && a.serverId && window.LEAP_LIVE) {
+    try {
+      if (mode === 'approve' && s.live && s.profileId) {
+        if (!window.LEAP_SUPABASE || !window.LEAP_SUPABASE.verifyStudent)
+          throw new Error('Supabase verification is unavailable.');
+        await window.LEAP_SUPABASE.verifyStudent({
+          profileId: s.profileId,
+          credits: verified.credits,
+          fees: true,
+        });
+      }
+      await window.LEAP_LIVE.decideApplication({
+        serverId: a.serverId,
+        status: mode === 'approve' ? 'approved' : 'returned',
+        comments: c,
+        snapshot:
+          mode === 'approve'
+            ? { elig: 'eligible', reasons: [], verified }
+            : { elig: a.elig, reasons: a.reasons },
+      });
+    } catch (error) {
+      console.error('Decision sync failed:', error);
+      return toast('The decision could not be saved on the LEAP server. Check your connection and try again.', 'err');
+    }
+  }
+  if (verified) {
+    s.credits = verified.credits;
     s.fees = true;
     s.verifiedBy = ME.id;
-    s.verifiedAt = new Date().toISOString();
+    s.verifiedAt = verified.at;
     a.elig = 'eligible';
     a.reasons = [];
-    a.verified = { by: ME.id, at: s.verifiedAt, credits, fees: true };
-    if (s.live && s.profileId && window.LEAP_SUPABASE && window.LEAP_SUPABASE.verifyStudent)
-      window.LEAP_SUPABASE.verifyStudent({ profileId: s.profileId, credits, fees: true }).catch(() =>
-        toast('Approved locally, but the student profile could not be updated in Supabase.', 'err'),
-      );
+    a.verified = { by: ME.id, at: verified.at, credits: verified.credits, fees: true };
   }
   a.status = mode === 'approve' ? 'approved' : 'returned';
   a.comments = c;
@@ -145,8 +169,8 @@ A.decideapp = (f) => {
 };
 pg('admin/placements', 'Placements', () => {
   const wait = S.apps.filter((a) => a.status === 'approved' && !S.placements.some((p) => p.appId === a.id)),
-    sups = S.users.filter((u) => u.role === 'supervisor' && u.status === 'active'),
-    lecturers = S.users.filter((u) => u.role === 'lecturer' && u.status === 'active');
+    sups = S.users.filter((u) => u.role === 'supervisor' && u.status === 'active' && (!ME.live || u.live)),
+    lecturers = S.users.filter((u) => u.role === 'lecturer' && u.status === 'active' && (!ME.live || u.live));
   return `<div class="card"><div class="hd"><h2>1. Approved applications waiting for a placement request</h2></div>${tbl(
     ['Student', 'Preference', ''],
     wait.map((a) => [
@@ -181,29 +205,45 @@ Object.assign(A, {
     modal(
       'Send placement request',
       `<form data-submit="doreq" data-id="${el.dataset.id}"><label style="margin-top:0">Host organisation</label><select name="h" required><option value="">Choose...</option>${S.hosts
-        .filter((h) => h.status === 'active')
+        .filter((h) => h.status === 'active' && (!ME.live || h.live))
         .map((h) => `<option value="${h.id}">${esc(h.name)}</option>`)
         .join(
           '',
         )}</select><div class="row"><div><label>Start date</label><input type="date" name="s" value="${addDays(14)}" required></div><div><label>End date</label><input type="date" name="e" value="${addDays(98)}" required></div></div><div class="actions"><button class="btn teal">Send request and letter</button></div></form>`,
     );
   },
-  doreq(f) {
+  async doreq(f) {
     const a = S.apps.find((x) => x.id === +f.dataset.id),
       s = V(f, 's'),
       e = V(f, 'e');
     if (!V(f, 'h')) return toast('Choose a host.', 'err');
     if (e <= s) return toast('The end date must be after the start date.', 'err');
-    const p = {
-      id: nid('p'),
-      appId: a.id,
-      hostId: +V(f, 'h'),
-      supId: null,
-      start: s,
-      end: e,
-      status: 'requested',
-      code: 'LTR' + code16().slice(0, 13),
-    };
+    const host = H(+V(f, 'h')),
+      p = {
+        id: nid('p'),
+        appId: a.id,
+        hostId: host.id,
+        supId: null,
+        start: s,
+        end: e,
+        status: 'requested',
+        code: 'LTR' + code16().slice(0, 13),
+      };
+    if (ME.live && window.LEAP_LIVE) {
+      const student = U(a.studentId);
+      if (!a.serverId || !host.profileId || !student || !student.profileId)
+        return toast(
+          'This request cannot be synced because the application or host is not a live LEAP account.',
+          'err',
+        );
+      try {
+        const row = await window.LEAP_LIVE.createPlacement({ app: a, host, start: s, end: e });
+        if (row && row.id) p.serverId = row.id;
+      } catch (error) {
+        console.error('Placement sync failed:', error);
+        return toast('The placement request could not be saved on the LEAP server. Try again.', 'err');
+      }
+    }
     S.placements.push(p);
     S.users
       .filter((u) => u.hostId === p.hostId)
@@ -219,16 +259,31 @@ Object.assign(A, {
     modal(
       'Choose another host',
       `<form data-submit="dorehost" data-id="${el.dataset.id}"><select name="h" required>${S.hosts
-        .filter((h) => h.status === 'active')
+        .filter((h) => h.status === 'active' && (!ME.live || h.live))
         .map((h) => `<option value="${h.id}">${esc(h.name)}</option>`)
         .join(
           '',
         )}</select><div class="actions"><button class="btn teal">Send new request</button></div></form>`,
     );
   },
-  dorehost(f) {
-    const p = S.placements.find((x) => x.id === +f.dataset.id);
-    p.hostId = +V(f, 'h');
+  async dorehost(f) {
+    const p = S.placements.find((x) => x.id === +f.dataset.id),
+      host = H(+V(f, 'h'));
+    if (!host) return toast('Choose a host.', 'err');
+    if (ME.live && window.LEAP_LIVE && p.serverId) {
+      if (!host.profileId) return toast('Choose a host organisation registered on the LEAP server.', 'err');
+      try {
+        await window.LEAP_LIVE.updatePlacement(p.serverId, {
+          host_id: host.profileId,
+          status: 'requested',
+          host_response: null,
+        });
+      } catch (error) {
+        console.error('Placement sync failed:', error);
+        return toast('The new request could not be saved on the LEAP server. Try again.', 'err');
+      }
+    }
+    p.hostId = host.id;
     p.status = 'requested';
     p.reason = '';
     S.users
@@ -239,9 +294,26 @@ Object.assign(A, {
     toast('New request sent.', 'ok');
     render();
   },
-  assignsup(el) {
+  async assignsup(el) {
     const p = S.placements.find((x) => x.id === +el.dataset.id);
     if (!el.value) return;
+    const sup = U(+el.value);
+    if (ME.live && window.LEAP_LIVE && p.serverId) {
+      if (!sup || !sup.profileId) {
+        toast('Choose a supervisor with a live LEAP account.', 'err');
+        return render();
+      }
+      try {
+        await window.LEAP_LIVE.updatePlacement(p.serverId, {
+          supervisor_id: sup.profileId,
+          status: 'active',
+        });
+      } catch (error) {
+        console.error('Placement sync failed:', error);
+        toast('The supervisor could not be saved on the LEAP server. Try again.', 'err');
+        return render();
+      }
+    }
     p.supId = +el.value;
     p.status = 'active';
     notify(p.supId, 'You have been assigned a new student.', '/supervisor/students');
@@ -255,7 +327,7 @@ Object.assign(A, {
     toast('Supervisor assigned.', 'ok');
     render();
   },
-  assignlecturer(el) {
+  async assignlecturer(el) {
     if (ME.role !== 'admin') return toast('Only the coordinator can assign lecturers.', 'err');
     const p = S.placements.find((x) => x.id === +el.dataset.id),
       lecturerId = +el.value || null;
@@ -263,6 +335,22 @@ Object.assign(A, {
       return toast('A lecturer can only be assigned to a confirmed placement.', 'err');
     if (lecturerId && (!U(lecturerId) || U(lecturerId).role !== 'lecturer'))
       return toast('Choose an active lecturer account.', 'err');
+    const lecturer = lecturerId ? U(lecturerId) : null;
+    if (ME.live && window.LEAP_LIVE && p.serverId) {
+      if (lecturer && !lecturer.profileId) {
+        toast('Choose a lecturer with a live LEAP account.', 'err');
+        return render();
+      }
+      try {
+        await window.LEAP_LIVE.updatePlacement(p.serverId, {
+          lecturer_id: lecturer ? lecturer.profileId : null,
+        });
+      } catch (error) {
+        console.error('Placement sync failed:', error);
+        toast('The lecturer assignment could not be saved on the LEAP server. Try again.', 'err');
+        return render();
+      }
+    }
     p.lecturerId = lecturerId;
     save();
     toast(lecturerId ? 'Lecturer assigned for grade review.' : 'Lecturer assignment removed.', 'ok');
@@ -367,11 +455,19 @@ pg(
       'No placements yet.',
     )}</div>`,
 );
-A.publish = (el) => {
+A.publish = async (el) => {
   const p = S.placements.find((x) => x.id === +el.dataset.id),
     mod = modules(marks(p.id));
   if (mod.practical === null || mod.report === null)
     return toast('Some components are still missing.', 'err');
+  if (ME.live && window.LEAP_LIVE && p.serverId) {
+    try {
+      await window.LEAP_LIVE.updatePlacement(p.serverId, { status: 'completed' });
+    } catch (error) {
+      console.error('Placement sync failed:', error);
+      return toast('The result could not be saved on the LEAP server. Try again.', 'err');
+    }
+  }
   S.results[p.id] = {
     practical: mod.practical,
     report: mod.report,
@@ -566,10 +662,19 @@ pg('host/requests', 'Placement Requests', () => {
   return `<div class="card">${r.length ? r.map((x) => `<div class="notif read"><i></i><div style="flex:1"><b>${esc(x.s.name)}</b><div class="sm muted">${esc(x.s.no)} &middot; ${esc(x.s.prog)}</div><div class="sm">Requested period: ${fmtD(x.p.start)} to ${fmtD(x.p.end)}</div><div class="actions"><button class="btn sm ghost" data-a="letter" data-id="${x.p.id}">Introduction letter</button><button class="btn sm teal" data-a="hostyes" data-id="${x.p.id}">${ico('check')}Confirm</button><button class="btn sm red" data-a="hostno" data-id="${x.p.id}">Decline</button></div></div></div>`).join('') : empty('No requests waiting.', 'mail')}</div>`;
 });
 Object.assign(A, {
-  hostyes(el) {
+  async hostyes(el) {
     const p = S.placements.find((x) => x.id === +el.dataset.id);
     if (!p || ME.role !== 'host' || p.hostId !== ME.hostId)
       return toast('This placement request is not assigned to your organisation.', 'err');
+    if (ME.live && window.LEAP_LIVE) {
+      if (!p.serverId) return toast('This request is not connected to the LEAP server. Ask the coordinator to resend it.', 'err');
+      try {
+        await window.LEAP_LIVE.respondPlacement({ serverId: p.serverId, status: 'confirmed', response: null });
+      } catch (error) {
+        console.error('Placement sync failed:', error);
+        return toast('The confirmation could not be saved on the LEAP server. Try again.', 'err');
+      }
+    }
     p.status = 'confirmed';
     notifyRole(
       'admin',
@@ -588,10 +693,23 @@ Object.assign(A, {
       `<form data-submit="dohostno" data-id="${el.dataset.id}"><label style="margin-top:0">Reason</label><textarea name="r" required></textarea><div class="actions"><button class="btn red">Decline</button></div></form>`,
     );
   },
-  dohostno(f) {
+  async dohostno(f) {
     const p = S.placements.find((x) => x.id === +f.dataset.id);
     if (!p || ME.role !== 'host' || p.hostId !== ME.hostId)
       return toast('This placement request is not assigned to your organisation.', 'err');
+    if (ME.live && window.LEAP_LIVE) {
+      if (!p.serverId) return toast('This request is not connected to the LEAP server. Ask the coordinator to resend it.', 'err');
+      try {
+        await window.LEAP_LIVE.respondPlacement({
+          serverId: p.serverId,
+          status: 'declined',
+          response: V(f, 'r'),
+        });
+      } catch (error) {
+        console.error('Placement sync failed:', error);
+        return toast('The response could not be saved on the LEAP server. Try again.', 'err');
+      }
+    }
     p.status = 'declined';
     p.reason = V(f, 'r');
     notifyRole(

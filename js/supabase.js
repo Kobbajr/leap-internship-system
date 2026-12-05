@@ -162,5 +162,55 @@
         method: 'POST',
         body: JSON.stringify({ target_profile: profileId, credits, fees }),
       }),
+    listApplications: () =>
+      request(
+        'applications',
+        '?select=id,student_id,status,preferred_sector,preferred_host_id,statement,supporting_files,eligibility_snapshot,coordinator_response,created_at&order=created_at.desc',
+      ),
+    submitApplication: (row) =>
+      request('applications', '', {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(row),
+      }),
+    updateApplication: (id, patch) =>
+      request(`applications?id=eq.${encodeURIComponent(id)}`, '', {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(patch),
+      }),
+    listPlacements: () =>
+      request(
+        'placements',
+        '?select=id,application_id,student_id,host_id,supervisor_id,lecturer_id,status,start_date,end_date,host_response,created_at&order=created_at.desc',
+      ),
+    createPlacement: (row) =>
+      request('placements', '', {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(row),
+      }),
+    updatePlacement: (id, patch) =>
+      request(`placements?id=eq.${encodeURIComponent(id)}`, '', {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(patch),
+      }),
+    respondToPlacement: ({ placementId, status, response }) =>
+      request('rpc/leap_respond_to_placement', '', {
+        method: 'POST',
+        body: JSON.stringify({
+          target_placement: placementId,
+          response_status: status,
+          response_text: response || null,
+        }),
+      }),
+    listProfiles: () =>
+      request(
+        'profiles',
+        '?select=id,email,role,display_name,status,student_number,programme,semester,internship_type,credits_earned,fees_cleared,academic_issues,grade_eligible,host_org_id&order=role.asc,display_name.asc',
+      ),
+    listHostOrganizations: () =>
+      request('host_organizations', '?select=id,name,sector,email,phone,address,status&order=name.asc'),
   });
 })();
