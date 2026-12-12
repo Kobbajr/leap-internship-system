@@ -17,6 +17,7 @@ const types = {
   '.ico': 'image/x-icon',
   '.wav': 'audio/wav',
   '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4',
   '.woff2': 'font/woff2',
   '.pdf': 'application/pdf',
 };

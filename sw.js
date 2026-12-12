@@ -1,4 +1,4 @@
-const CACHE = 'leap-static-v14';
+const CACHE = 'leap-static-v15';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -24,7 +24,8 @@ const PRECACHE = [
   '/Image/landing-hero.jpg?v=2',
   '/Image/landing-guide.jpg',
   '/Image/landing-campus.jpg?v=2',
-  '/Image/founder-lim-kok-wing.jpg?v=2'
+  '/Image/founder-lim-kok-wing.jpg?v=2',
+  '/Image/leap-guide.mp4'
 ];
 
 self.addEventListener('install', (event) => {
@@ -56,11 +57,37 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const range = request.headers.get('range');
+  if (range) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (!cached) return fetch(request);
+        return cached.arrayBuffer().then((buffer) => {
+          const parts = /bytes=(\d*)-(\d*)/.exec(range) || [],
+            start = parts[1] ? parseInt(parts[1], 10) : 0,
+            end = Math.min(parts[2] ? parseInt(parts[2], 10) : buffer.byteLength - 1, buffer.byteLength - 1);
+          if (start >= buffer.byteLength || end < start) return fetch(request);
+          return new Response(buffer.slice(start, end + 1), {
+            status: 206,
+            statusText: 'Partial Content',
+            headers: {
+              'Content-Type': cached.headers.get('Content-Type') || 'application/octet-stream',
+              'Content-Range': `bytes ${start}-${end}/${buffer.byteLength}`,
+              'Accept-Ranges': 'bytes',
+              'Content-Length': String(end - start + 1),
+            },
+          });
+        });
+      })
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(request).then((cached) => {
       const network = fetch(request)
         .then((response) => {
-          if (response.ok) {
+          if (response.ok && response.status !== 206) {
             const copy = response.clone();
             caches.open(CACHE).then((cache) => cache.put(request, copy));
           }

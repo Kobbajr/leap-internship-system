@@ -686,7 +686,7 @@ function landingPage() {
 <p>A short introduction to how the programme works — six steps from creating your account to collecting a verified result.</p>
 </div>
 <div class="landing-video">
-<iframe class="landing-video-frame" src="https://www.youtube-nocookie.com/embed/plOn7aZTK00?autoplay=1&mute=1&loop=1&playlist=plOn7aZTK00&rel=0&playsinline=1" title="LEAP guide video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+<video class="landing-video-frame" src="Image/leap-guide.mp4" title="LEAP guide video" autoplay muted loop playsinline preload="auto" controls></video>
 </div>
 <ol class="landing-steps">
 <li><b>01</b><span>Create your account</span></li>
@@ -931,15 +931,16 @@ A.landingScroll = (el) => {
 A.playGuide = (el) => {
   const box = (el && el.closest && el.closest('.landing-video')) || document.querySelector('.landing-video');
   if (!box) return;
-  if (!box.querySelector('iframe')) {
-    const frame = document.createElement('iframe');
-    frame.className = 'landing-video-frame';
-    frame.src = 'https://www.youtube-nocookie.com/embed/plOn7aZTK00?autoplay=1&rel=0&playsinline=1';
-    frame.title = 'LEAP guide video';
-    frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
-    frame.setAttribute('allowfullscreen', '');
-    box.replaceChildren(frame);
-    box.removeAttribute('aria-label');
+  const video = box.querySelector('video');
+  if (video) {
+    video.muted = false;
+    video.loop = true;
+    const attempt = video.play();
+    if (attempt && attempt.catch)
+      attempt.catch(() => {
+        video.muted = true;
+        video.play().catch(() => {});
+      });
   }
   if (typeof box.scrollIntoView === 'function') {
     box.scrollIntoView({ behavior: landingReducedMotion() ? 'auto' : 'smooth', block: 'center' });
