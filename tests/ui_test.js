@@ -21,6 +21,12 @@ ok('splash has no skip control and cannot be dismissed early',!$('#splash-skip')
 ok('splash schedules a four-second redirect',ev('SPLASH_DURATION_MS')===4000&&ev('splashTimer !== null'));
 ev('finishSplash()');
 ok('splash timer finishes into the landing page without a manual skip',ev('splashTimer === null&&!splashActive')&&!$('#splash-screen')&&w.location.hash==='#/welcome'&&!!$('.landing'));
+ok('splash marks the landing intro for this browser session',ev(`(function(){try{return sessionStorage.getItem('leap_landing_intro_v1')==='1'}catch(e){return introShownFallback===true}})()`));
+ev(`(function(){try{sessionStorage.removeItem('leap_landing_intro_v1')}catch(e){}introShownFallback=false;ME=S.users.find(u=>u.role==='admin');location.hash='#/admin/dashboard';splashActive=true;finishSplash();return true;})()`);
+ok('a fresh browser session lands on the public landing page even when signed in',w.location.hash==='#/welcome'&&!!$('.landing'));
+ev(`(function(){location.hash='#/admin/dashboard';splashActive=true;finishSplash();return true;})()`);
+ok('reloads within the same browser session keep the working route',w.location.hash==='#/admin/dashboard'&&!$('#splash-screen'));
+ev(`(function(){ME=null;location.hash='#/welcome';splashActive=true;finishSplash();return true;})()`);
 const originalSetTimeout=w.setTimeout,originalClearTimeout=w.clearTimeout;
 const scheduledSplashTimers=[],clearedSplashTimers=[];
 w.setTimeout=(callback,delay)=>{const id=2468+scheduledSplashTimers.length;scheduledSplashTimers.push({callback,delay,id});return id;};

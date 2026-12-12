@@ -865,15 +865,33 @@ function render() {
   if (key === 'admin/dashboard' && typeof watchNewLiveAccounts === 'function') watchNewLiveAccounts();
   window.scrollTo(0, 0);
 }
+let introShownFallback = false;
+function introPending() {
+  try {
+    return !sessionStorage.getItem('leap_landing_intro_v1');
+  } catch (error) {
+    return !introShownFallback;
+  }
+}
+function markIntroDone() {
+  try {
+    sessionStorage.setItem('leap_landing_intro_v1', '1');
+  } catch (error) {
+    introShownFallback = true;
+  }
+}
 function finishSplash() {
   if (!splashActive) return;
   if (splashTimer !== null) window.clearTimeout(splashTimer);
   splashTimer = null;
   splashActive = false;
   const path = location.hash.replace(/^#/, '').split('?')[0],
-    publicRoute = ['/', '/login', '/welcome', '/about', '/verify', '/register', '/confirm-email'].includes(path);
+    publicRoute = ['/', '/login', '/welcome', '/about', '/verify', '/register', '/confirm-email'].includes(path),
+    intro = introPending();
+  markIntroDone();
   if (GOOGLE_REG && location.hash !== '#/register') location.hash = '#/register';
-  else if (!GOOGLE_REG && !ME && !publicRoute) location.hash = '#/welcome';
+  else if (intro && (path === '/' || !publicRoute)) location.hash = '#/welcome';
+  else if (!ME && !publicRoute) location.hash = '#/welcome';
   render();
   const email = $('#login-email');
   if (email) email.focus();
