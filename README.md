@@ -19,13 +19,13 @@ Use **Reset demo data** in the coordinator menu to restore the seeded local data
 
 ## Account registration and workflow
 
-The registration form starts with a required account-type selector for Student, Coordinator, Academic Supervisor, and Host Organisation. Students register directly with a nine-digit student number beginning with `90500`, a password confirmation, and the unchanged semester rules: Diploma semester 4; Degree semester 6 or 8. Coordinator, supervisor, and host submissions are stored as pending requests in the local demo. An administrator reviews each request and sends an invitation; the requested role alone never grants access. Invited staff remain locked until they accept and the coordinator activates them. Supervisors' student assignments and hosts' placements are managed by the coordinator. Multiple host contacts can request access to the same organisation.
+The registration form starts with a required account-type selector for Student, Coordinator, Academic Supervisor, and Host Organisation. Students register directly with a nine-digit student number beginning with `90500`, a password confirmation, and the unchanged semester rules: Diploma semester 4; Degree semester 8. Coordinator, supervisor, and host submissions are stored as pending requests in the local demo. An administrator reviews each request and sends an invitation; the requested role alone never grants access. Invited staff remain locked until they accept and the coordinator activates them. Supervisors' student assignments and hosts' placements are managed by the coordinator. Multiple host contacts can request access to the same organisation.
 
 The browser demo stores pending account requests in this browser's `localStorage`, so they are not shared across browsers or devices.
 
-### Live Supabase accounts and Google sign-up
+### Live Supabase accounts
 
-`js/config.js` points at the live Supabase project. On the create-account page, **Continue with Google** starts Supabase's Google OAuth flow and returns to the same form with the verified email locked. The applicant still chooses a role:
+`js/config.js` points at the live Supabase project. Registration and sign-in use the email forms; the Google buttons were removed. If a Google OAuth return is still in flight, the create-account form pre-fills and locks the verified email. The applicant still chooses a role:
 
 - **Student** and **Coordinator** — `leap_register_self` creates an active profile immediately (no password needed, Supabase Auth owns the credential) and signs the user in.
 - **Academic Supervisor** and **Host Organisation** — `leap_submit_account_request` stores a pending application and signs the user out. A coordinator approves or declines it from the **Users** page in the admin area; approval creates the supervisor profile or the host organisation plus host profile.

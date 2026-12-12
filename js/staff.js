@@ -1073,6 +1073,93 @@ async function loadLiveAccountRequests() {
       )}</div>`
     : '';
 }
+/* ---- coordinator new-account notifications ---- */
+const ACCOUNT_SEEN_PREFIX = 'leap_admin_seen_accounts_v1',
+  ACCOUNT_POPUP_ROLES = { student: 'Student', host: 'Host organisation', supervisor: 'Supervisor' };
+let newAccountsTimer = null,
+  newAccountsCheckedAt = 0;
+const accountSeenKey = () => `${ACCOUNT_SEEN_PREFIX}:${(ME && (ME.profileId || ME.id)) || 'anon'}`;
+function readSeenAccounts() {
+  try {
+    const value = JSON.parse(localStorage.getItem(accountSeenKey()) || '[]');
+    return Array.isArray(value) ? value : [];
+  } catch (error) {
+    return [];
+  }
+}
+function writeSeenAccounts(keys) {
+  try {
+    localStorage.setItem(accountSeenKey(), JSON.stringify(keys.slice(-600)));
+  } catch (error) {}
+}
+async function checkNewLiveAccounts() {
+  if (!ME || !ME.live || ME.role !== 'admin' || !window.LEAP_SUPABASE || typeof modal !== 'function') return;
+  if (Date.now() - newAccountsCheckedAt < 20000) return;
+  newAccountsCheckedAt = Date.now();
+  let profiles = [],
+    requests = [];
+  try {
+    profiles = (await window.LEAP_SUPABASE.listProfiles()) || [];
+  } catch (error) {
+    return;
+  }
+  try {
+    requests = (await window.LEAP_SUPABASE.listAccountRequests()) || [];
+  } catch (error) {}
+  const seen = new Set(readSeenAccounts()),
+    fresh = [],
+    current = [];
+  profiles.forEach((profile) => {
+    if (!profile || !profile.id || !ACCOUNT_POPUP_ROLES[profile.role]) return;
+    if (profile.id === ME.profileId) return;
+    const key = 'profile:' + profile.id;
+    current.push(key);
+    if (!seen.has(key))
+      fresh.push({
+        name: profile.display_name || profile.email || 'New account',
+        email: profile.email || '',
+        role: ACCOUNT_POPUP_ROLES[profile.role],
+        pending: false,
+      });
+  });
+  requests.forEach((request) => {
+    if (!request || !request.id || !['host', 'supervisor'].includes(request.role)) return;
+    const key = 'request:' + request.id;
+    current.push(key);
+    if (!seen.has(key))
+      fresh.push({
+        name: request.display_name || request.email || 'New request',
+        email: request.email || '',
+        role: ACCOUNT_POPUP_ROLES[request.role],
+        pending: true,
+      });
+  });
+  const modalHost = $('#modal');
+  if (modalHost && modalHost.innerHTML.trim()) return;
+  writeSeenAccounts([...new Set([...readSeenAccounts(), ...current])]);
+  if (!fresh.length) return;
+  const rows = fresh
+    .slice(0, 8)
+    .map(
+      (item) =>
+        `<li><b>${esc(item.name)}</b><div class="sm muted">${esc(item.email)}${item.email ? ' · ' : ''}${esc(item.role)}${item.pending ? ' · pending approval' : ''}</div></li>`,
+    )
+    .join(''),
+    more = fresh.length > 8 ? `<p class="sm muted">…and ${fresh.length - 8} more.</p>` : '';
+  modal(
+    'New accounts',
+    `<p>${fresh.length} new account${fresh.length === 1 ? ' was' : 's were'} created since your last check.</p><ul style="margin:10px 0 0;padding-left:18px;display:grid;gap:10px">${rows}</ul>${more}<div class="actions"><a class="btn teal" href="#/admin/users" data-a="close">Review accounts</a><button class="btn ghost" type="button" data-a="close">Dismiss</button></div>`,
+  );
+}
+function watchNewLiveAccounts() {
+  if (newAccountsTimer) window.clearInterval(newAccountsTimer);
+  newAccountsTimer = window.setInterval(checkNewLiveAccounts, 60000);
+  checkNewLiveAccounts();
+}
+function stopNewLiveAccountsWatch() {
+  if (newAccountsTimer) window.clearInterval(newAccountsTimer);
+  newAccountsTimer = null;
+}
 Object.assign(A, {
   async approveLiveRequest(el) {
     if (!window.LEAP_SUPABASE) return;

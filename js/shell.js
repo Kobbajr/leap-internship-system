@@ -45,7 +45,7 @@ const FACULTY_PROGRAMMES = [
   ]],
 ];
 const TUTORIAL = [
-  ['Create a student account', 'Student accounts are for Limkokwing students only, registered with a 9-digit university number: 90500 plus the last 4 digits of the student ID. Diploma internships are taken in semester 4; Degree internships are taken in semester 6 or 8.'],
+  ['Create a student account', 'Student accounts are for Limkokwing students only, registered with a 9-digit university number: 90500 plus the last 4 digits of the student ID. Diploma internships are taken in semester 4; Degree internships are taken in semester 8.'],
   ['Apply and confirm eligibility', 'Submit your internship application with a CV and transcript. LEAP checks semester, earned credits, fee clearance, academic standing and existing placements before review.'],
   ['Secure a placement', 'The coordinator reviews your application and sends a request to a host organisation. The host can confirm or decline and the coordinator assigns an academic supervisor.'],
   ['Record your daily progress', 'During placement, add a dated diary entry for each working day. Your supervisor reviews entries and can approve them or return them with feedback.'],
@@ -270,9 +270,9 @@ async function registerGoogleAccount(f, role) {
         return toast('Choose Diploma or Degree before creating your account.', 'err');
       if (
         (internshipType === 'Diploma' && semester !== 4) ||
-        (internshipType === 'Degree' && ![6, 8].includes(semester))
+        (internshipType === 'Degree' && semester !== 8)
       )
-        return toast('Choose semester 4 for Diploma, or semester 6 or 8 for Degree.', 'err');
+        return toast('Choose semester 4 for Diploma, or semester 8 for Degree.', 'err');
       await api.registerSelf({ role: 'student', name, studentNumber, faculty, programme, internshipType, semester });
     } else if (role === 'coordinator') {
       const name = V(f, 'coordinatorName').trim(),
@@ -373,8 +373,8 @@ function liveSignupDetails(f, role) {
     if (!/^90500\d{4}$/.test(studentNumber))
       fail('Enter your Limkokwing number as 90500 followed by the last 4 digits of your student ID (9 digits in total).');
     if (!['Diploma', 'Degree'].includes(internshipType)) fail('Choose Diploma or Degree before creating your account.');
-    if ((internshipType === 'Diploma' && semester !== 4) || (internshipType === 'Degree' && ![6, 8].includes(semester)))
-      fail('Choose semester 4 for Diploma, or semester 6 or 8 for Degree.');
+    if ((internshipType === 'Diploma' && semester !== 4) || (internshipType === 'Degree' && semester !== 8))
+      fail('Choose semester 4 for Diploma, or semester 8 for Degree.');
     return {
       email,
       password: pw,
@@ -813,6 +813,7 @@ function render() {
   const app = $('#app');
   if (!app) return;
   if (splashActive) return;
+  if (typeof stopNewLiveAccountsWatch === 'function') stopNewLiveAccountsWatch();
   if (R.path === '/welcome' || (R.path === '/' && !ME)) {
     app.innerHTML = landingPage();
     window.scrollTo(0, 0);
@@ -861,6 +862,7 @@ function render() {
     ? shell(p.title, p.fn())
     : shell('Not found', `<div class="card">${empty('This page does not exist.')}</div>`);
   if (key === 'admin/users') loadLiveAccountRequests();
+  if (key === 'admin/dashboard' && typeof watchNewLiveAccounts === 'function') watchNewLiveAccounts();
   window.scrollTo(0, 0);
 }
 function finishSplash() {
@@ -967,7 +969,6 @@ function loginPage() {
 <button type="button" class="tutorial-trigger" data-a="tutorial">${ico('play')} Internship process tutorial</button>
 <footer class="auth-footer"><span class="auth-footer-rule" aria-hidden="true"></span><b>Limkokwing University of Creative Technology</b><span>Freetown, Sierra Leone</span></footer></section>
 <section class="lform"><div class="lbox"><span class="lbox-eyebrow">Secure sign in</span><h2>Welcome back</h2><p class="muted">Sign in to continue to LEAP.</p>
-${liveAuthConfigured() ? `<button class="google-button" type="button" data-a="googleLogin"><span class="google-mark" aria-hidden="true">G</span>Continue with Google</button><div class="login-divider"><span>or sign in with email</span></div>` : ''}
 <form data-submit="login"><label for="login-email">Email</label><input id="login-email" name="email" type="email" placeholder="you@leap.test" autocomplete="username" required><div class="login-password-heading"><label for="login-password">Password</label><button class="login-forgot" type="button" data-a="forgotPassword">Forgot password?</button></div><div class="password-field"><input id="login-password" name="password" type="password" placeholder="Password" autocomplete="current-password" required><button class="password-toggle" type="button" data-a="togglePassword" aria-controls="login-password" aria-label="Show password">Show</button></div><div class="actions"><button class="btn teal" style="width:100%;justify-content:center">Log in</button></div></form>
 <p class="login-create">New to LEAP? <a href="#/register">Create an account or request access</a></p><div class="demo-heading"><label for="demo-account">Quick demo login</label></div><select id="demo-account" class="demo-select" data-change="demo"><option value="" selected disabled>Select an account</option>${demo.map((d) => `<option value="${d[0]}">${d[1]} — ${d[2]}</option>`).join('')}</select><p class="lbox-note">${ico('shield')}<span>${liveAuthConfigured() ? 'Secure sign-in with Supabase. Use your LEAP email and password.' : 'Demo workspace — your records stay in this browser.'}</span></p></div></section></div>`;
 }
@@ -1002,7 +1003,7 @@ function registerPage() {
 <footer class="auth-footer">Limkokwing University of Creative Technology<br><span>Freetown, Sierra Leone</span></footer></section>
 <section class="register-form-panel"><div class="register-box"><div class="register-heading"><span class="register-step" id="register-step">ACCOUNT TYPE</span><h2 id="register-title">Create your account</h2><p id="register-description">Choose an account type to see its required information.</p></div>
 <form data-submit="register" class="register-fields">
-${ssoUser ? `<div class="register-sso register-field-wide">${ico('shield')}<div><b>Signed in with Google</b><span>${esc(ssoUser.email)}</span></div><button class="btn ghost sm" type="button" data-a="googleUseAnother">Use another account</button></div>` : `<button class="google-button register-google register-field-wide" type="button" data-a="googleRegister"><span class="google-mark" aria-hidden="true">G</span>Continue with Google</button><div class="login-divider register-field-wide"><span>or register with email</span></div>`}
+${ssoUser ? `<div class="register-sso register-field-wide">${ico('shield')}<div><b>Signed in with Google</b><span>${esc(ssoUser.email)}</span></div><button class="btn ghost sm" type="button" data-a="googleUseAnother">Use another account</button></div>` : ''}
 <div class="register-field register-field-wide"><label for="register-accountType">Account type *</label><select id="register-accountType" name="accountType" data-change="registerAccountTypeChanged" required><option value="" selected disabled>Select account type</option><option value="student">Student — Limkokwing only</option><option value="coordinator">Coordinator</option><option value="supervisor">Academic Supervisor</option><option value="host">Host Organisation</option></select></div>
 ${rolePanel('student', `<div class="register-student-notice register-field-wide">${ico('shield')}<p><b>Limkokwing students only.</b> Student accounts are for Limkokwing University of Creative Technology students. Your university number is <b>90500</b> followed by the last 4 digits of your student ID — 9 digits in total.</p></div>
 <div class="register-field"><label for="register-name">Full name *</label><input id="register-name" name="name" autocomplete="name" ${nameAttrs} required></div><div class="register-field"><label for="register-email">Email address *</label><input id="register-email" name="email" type="email" autocomplete="email" ${emailAttrs} required></div>
@@ -1157,21 +1158,9 @@ Object.assign(A, {
       semester.innerHTML = '<option value="" selected disabled>Choose programme type first</option>';
       return;
     }
-    const options = el.value === 'Diploma' ? [['4', 'Semester 4']] : [['6', 'Semester 6'], ['8', 'Semester 8']];
+    const options = el.value === 'Diploma' ? [['4', 'Semester 4']] : [['8', 'Semester 8']];
     semester.disabled = false;
     semester.innerHTML = `<option value="" selected disabled>Select semester</option>${options.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}`;
-  },
-  async googleRegister() {
-    const auth = window.LEAP_SUPABASE_AUTH;
-    if (!liveAuthConfigured() || !/^https?:$/.test(location.protocol) || !auth || typeof auth.beginOAuth !== 'function') {
-      toast('Google sign-up is not configured in this demo. Use the email registration form instead.', 'err');
-      return;
-    }
-    try {
-      await auth.beginOAuth('google', { redirectTo: location.origin + location.pathname });
-    } catch (error) {
-      toast(error.message || 'Google sign-up is unavailable right now. Use the email registration form instead.', 'err');
-    }
   },
   async googleUseAnother() {
     await window.LEAP_SUPABASE_AUTH.signOut().catch(() => {});
@@ -1179,18 +1168,6 @@ Object.assign(A, {
     go('/register');
     render();
     toast('Choose the Google account you want to register with.', 'ok');
-  },
-  async googleLogin() {
-    const auth = window.LEAP_SUPABASE_AUTH;
-    if (!liveAuthConfigured() || !/^https?:$/.test(location.protocol) || !auth || typeof auth.beginOAuth !== 'function') {
-      toast('Google sign-in is not configured in this demo. Use the email login form.', 'err');
-      return;
-    }
-    try {
-      await auth.beginOAuth('google', { redirectTo: location.origin + location.pathname });
-    } catch (error) {
-      toast(error.message || 'Google sign-in is unavailable right now. Try again.', 'err');
-    }
   },
   forgotPassword() {
     toast('Password recovery is not configured in this demo. Contact your LEAP administrator.', 'err');
@@ -1256,7 +1233,7 @@ Object.assign(A, {
         }
         toast(
           u && !u.pw
-            ? 'This account was created with Google. Use "Continue with Google" above to sign in.'
+            ? 'This account was created with Google and has no LEAP password. Ask the coordinator to reset it.'
             : error && error.status === 400
               ? 'Incorrect email or password, or the account is disabled.'
               : (error && error.message) ||
@@ -1275,7 +1252,7 @@ Object.assign(A, {
       return toast('Your account request is still awaiting administrator approval. You can log in once it is approved.', 'err');
     toast(
       u && !u.pw
-        ? 'This account was created with Google. Use "Continue with Google" to sign in.'
+        ? 'This account was created with Google and has no LEAP password. Ask the coordinator to reset it.'
         : 'Incorrect email or password, or the account is disabled.',
       'err',
     );
@@ -1339,9 +1316,9 @@ Object.assign(A, {
         return toast('Choose Diploma or Degree before creating your account.', 'err');
       if (
         (internshipType === 'Diploma' && semester !== 4) ||
-        (internshipType === 'Degree' && ![6, 8].includes(semester))
+        (internshipType === 'Degree' && semester !== 8)
       )
-        return toast('Choose semester 4 for Diploma, or semester 6 or 8 for Degree.', 'err');
+        return toast('Choose semester 4 for Diploma, or semester 8 for Degree.', 'err');
       if (password.length < 8 || password !== f.elements.pwConfirm.value)
         return toast('Use a password of at least 8 characters and enter it the same way twice.', 'err');
       if (duplicateEmail(email) || S.users.some((user) => user.no === studentNumber))
