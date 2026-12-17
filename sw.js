@@ -1,4 +1,4 @@
-const CACHE = 'leap-static-v16';
+const CACHE = 'leap-static-v17';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -24,9 +24,37 @@ const PRECACHE = [
   '/Image/landing-hero.jpg?v=2',
   '/Image/landing-guide.jpg',
   '/Image/landing-campus.jpg?v=2',
-  '/Image/founder-lim-kok-wing.jpg?v=2',
-  '/Image/leap-guide.mp4'
+  '/Image/founder-lim-kok-wing.jpg?v=2'
 ];
+const PRECACHE_MEDIA = ['/Image/leap-guide.mp4'];
+
+let mediaPrecache = null;
+function precacheMedia() {
+  if (!mediaPrecache) {
+    mediaPrecache = caches
+      .open(CACHE)
+      .then(async (cache) => {
+        for (const path of PRECACHE_MEDIA) {
+          if (await cache.match(path)) continue;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              const response = await fetch(path, { cache: 'reload' });
+              if (response.ok && response.status === 200) {
+                await cache.put(path, response);
+                break;
+              }
+            } catch (error) {}
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        mediaPrecache = null;
+      });
+  }
+  return mediaPrecache;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -43,6 +71,7 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
+      .then(() => precacheMedia())
   );
 });
 
@@ -61,7 +90,10 @@ self.addEventListener('fetch', (event) => {
   if (range) {
     event.respondWith(
       caches.match(request).then((cached) => {
-        if (!cached) return fetch(request);
+        if (!cached) {
+          event.waitUntil(precacheMedia());
+          return fetch(request);
+        }
         return cached.arrayBuffer().then((buffer) => {
           const parts = /bytes=(\d*)-(\d*)/.exec(range) || [],
             start = parts[1] ? parseInt(parts[1], 10) : 0,
