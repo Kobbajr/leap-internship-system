@@ -2798,6 +2798,23 @@ textarea:focus {
     color: var(--muted);
     font-size: 10.5px;
   }
+  .message-location {
+    margin: 8px 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .message-location-map {
+    display: block;
+    width: 100%;
+    height: 200px;
+    border: 0;
+  }
+  .message-location figcaption {
+    padding: 7px 10px;
+    border-top: 1px solid var(--line);
+  }
   .location-entry {
     display: flex;
     align-items: center;
@@ -2860,6 +2877,9 @@ textarea:focus {
     .location-entry {
       align-items: flex-start;
       flex-direction: column;
+    }
+    .message-location-map {
+      height: 160px;
     }
   }
   .internship-template-preview {

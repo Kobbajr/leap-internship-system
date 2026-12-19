@@ -36,6 +36,36 @@ function canMessage(recipientId) {
 }
 const remoteMessageThreads = new Map(),
   remoteMessageLoads = new Set();
+function messageBodyHtml(body) {
+  return esc(body).replace(
+    /https:\/\/www\.openstreetmap\.org\/[^\s<]+/g,
+    (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`,
+  );
+}
+function messageSharedLocation(body) {
+  const match = String(body || '').match(
+    /Location when sent: (-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)(?: \(±(\d+) m)?/,
+  );
+  if (!match) return null;
+  const lat = Number(match[1]),
+    lng = Number(match[2]);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lng) > 180
+  )
+    return null;
+  return { lat, lng, accuracy: match[3] ? Number(match[3]) : null };
+}
+function messageBubble(m, current) {
+  const shared = messageSharedLocation(m.body);
+  return `<article class="message-bubble ${m.from === ME.id ? 'sent' : 'received'}"><p>${messageBodyHtml(m.body)}</p>${
+    shared
+      ? `<figure class="message-location"><iframe class="message-location-map" title="Map of the supervisor location when this report was sent" loading="lazy" referrerpolicy="no-referrer" src="${locationMapUrl(shared, true)}"></iframe><figcaption class="sm muted">Supervisor location when this report was sent · <a href="${locationMapUrl(shared)}" target="_blank" rel="noopener noreferrer">Open map</a></figcaption></figure>`
+      : ''
+  }<span>${fmtDT(m.at)} · ${m.from === ME.id ? 'You' : esc(current.name)}</span></article>`;
+}
 function messagesPage() {
   const recipients = messageRecipients(),
     selected = canMessage(R.q.with) ? +R.q.with : recipients[0] && recipients[0].id,
@@ -85,10 +115,7 @@ function messagesPage() {
         `<option value="${u.id}" ${selected === u.id ? 'selected' : ''}>${esc(u.name)} · ${esc(ROLES[u.role])}</option>`,
     )
     .join('')}</select><div class="message-thread" aria-live="polite">${thread.length ? thread
-    .map(
-      (m) =>
-        `<article class="message-bubble ${m.from === ME.id ? 'sent' : 'received'}"><p>${esc(m.body)}</p><span>${fmtDT(m.at)} · ${m.from === ME.id ? 'You' : esc(current.name)}</span></article>`,
-    )
+    .map((m) => messageBubble(m, current))
     .join('') : empty('No messages in this conversation yet.', 'mail')}</div><form data-submit="sendMessage" data-to="${selected}"><label for="message-body">Write a message</label><textarea id="message-body" name="body" minlength="1" maxlength="2000" required></textarea><div class="actions"><button class="btn teal">Send message</button></div></form>` : empty('No eligible recipients are available for your account yet.', 'users')}</div>
 <div class="card"><div class="hd"><h2>Privacy</h2></div><p class="sm muted">${ME.role === 'student' ? 'Student-to-student messaging is disabled. Your available recipients are limited to your assigned supervisor and coordinator.' : 'Recipient lists are scoped to your role and assigned internship relationships. Direct student-to-student messages are never allowed.'}</p></div></div>`;
 }
@@ -558,7 +585,7 @@ function locationPage() {
       const map = locationMapUrl(entry);
       return `<article class="location-entry"><div><b>${esc(locationTypeLabel(entry))}</b> · ${esc(personName(entry.studentId, personName(entry.userId)))}<div class="sm muted">${fmtDT(entry.at)}${entry.accuracy == null ? '' : ` · ±${Math.round(entry.accuracy)} m`} · ${esc(locationStatusLabel(entry))}</div></div>${map ? `<a class="btn sm ghost" href="${map}" target="_blank" rel="noopener noreferrer">Open map</a>` : ''}</article>`;
     });
-    return `<div class="card"><div class="hd"><div><h2>Assigned internship locations</h2><span class="sub">Record a supervisor visit from the assigned student’s Visits tab.</span></div></div><p class="sm muted">GPS capture is available only as an explicit site-visit action. No background tracking is performed.</p>${rows.length ? rows.join('') : empty('No assigned location records yet.', 'trend')}</div>`;
+    return `<div class="card"><div class="hd"><div><h2>Assigned internship locations</h2><span class="sub">Send a visit report from the assigned student’s Site visits tab to share your location with the coordinator.</span></div></div><p class="sm muted">GPS capture is available only as an explicit visit report action. No background tracking is performed.</p>${rows.length ? rows.join('') : empty('No assigned location records yet.', 'trend')}</div>`;
   }
   return `<div class="card">${empty('Location history is available only to students, their assigned supervisors, and coordinators with authorised placements.', 'shield')}</div>`;
 }
@@ -630,100 +657,138 @@ async function captureAndStoreStudentCheckin(demo) {
 }
 A.studentLocationCheckin = () => captureAndStoreStudentCheckin(false);
 A.saveDemoLocation = () => captureAndStoreStudentCheckin(true);
-A.recordVisitLocation = async (button) => {
-  const placement = S.placements.find((item) => item.id === +button.dataset.pid);
-  if (!placement || placement.supId !== ME.id)
+const VISIT_REPORT_DETAILS_LIMIT = 1500;
+function visitReportAccuracyText(accuracy) {
+  if (accuracy == null || !Number.isFinite(Number(accuracy))) return 'accuracy unavailable';
+  return `±${Math.round(Number(accuracy))} m${accurateLocation({ accuracy }) ? '' : ' · low accuracy, not verified'}`;
+}
+function visitReportBody({ student, host, details, lat, lng, accuracy }) {
+  return [
+    `Site visit report — ${student.name} at ${host.name}`,
+    details,
+    `Location when sent: ${lat}, ${lng} (${visitReportAccuracyText(accuracy)})`,
+    `Map: ${locationMapUrl({ lat, lng, accuracy })}`,
+  ].join('\n\n');
+}
+A.sendVisitReport = async (form) => {
+  const placement = S.placements.find((item) => item.id === +form.dataset.pid);
+  if (!placement || placement.supId !== ME.id || ME.role !== 'supervisor')
     return toast('This site visit is not assigned to your supervisor account.', 'err');
-  const form = button.closest('form'),
-    status = form && form.querySelector('[data-visit-status]'),
-    draft = S.visitDrafts[placement.id] || {};
-  draft.notes = V(form, 'notes');
-  draft.captureStatus = 'requesting';
-  S.visitDrafts[placement.id] = draft;
-  if (status) status.textContent = 'Requesting browser permission for a one-time GPS reading…';
-  const result = await captureGpsOnce(status);
-  if (!result.position) {
-    draft.captureStatus = 'failed';
-    draft.captureMessage = result.error;
-    save();
-    if (status) status.textContent = result.error + ' The visit cannot be confirmed without a captured location.';
-    toast(result.error, 'err');
-    return;
-  }
-  const coords = result.position.coords;
-  Object.assign(draft, {
-    latitude: Number(coords.latitude),
-    longitude: Number(coords.longitude),
-    accuracy:
-      coords.accuracy !== null &&
-      coords.accuracy !== undefined &&
-      Number.isFinite(Number(coords.accuracy))
-        ? Number(coords.accuracy)
-        : null,
-    capturedAt: result.position.timestamp
-      ? new Date(result.position.timestamp).toISOString()
-      : new Date().toISOString(),
-    captureStatus:
-      coords.accuracy !== null &&
-      coords.accuracy !== undefined &&
-      Number.isFinite(Number(coords.accuracy)) &&
-      Number(coords.accuracy) <= LOCATION_ACCURACY_LIMIT
-        ? 'captured'
-        : 'low_accuracy',
-    captureMessage: '',
-  });
-  S.visitDrafts[placement.id] = draft;
-  save();
-  render();
-  toast(
-    draft.captureStatus === 'captured'
-      ? 'Visit location captured. Add notes and confirm the visit.'
-      : 'Visit location captured with low accuracy. It will not be marked verified.',
-    draft.captureStatus === 'captured' ? 'ok' : 'err',
-  );
-};
-A.confirmSiteVisit = async (form) => {
-  const placement = S.placements.find((item) => item.id === +form.dataset.pid),
-    draft = placement && S.visitDrafts[placement.id];
-  if (!placement || placement.supId !== ME.id)
-    return toast('This site visit is not assigned to your supervisor account.', 'err');
-  if (!draft || !['captured', 'low_accuracy'].includes(draft.captureStatus))
-    return toast('Record the visit location before confirming this site visit.', 'err');
-  const coords = {
-      latitude: draft.latitude,
-      longitude: draft.longitude,
-      accuracy: draft.accuracy,
-    },
-    record = {
-      id: nid('location'),
-      clientRecordId: locationClientId(),
-      userId: ME.id,
-      studentId: appOfPl(placement).studentId,
-      supervisorId: ME.id,
-      hostId: placement.hostId,
-      placementId: placement.id,
+  const details = V(form, 'details').trim();
+  if (!details)
+    return toast('Write the visit details and progress you observed before sending.', 'err');
+  if (details.length > VISIT_REPORT_DETAILS_LIMIT)
+    return toast(
+      `Keep the visit details under ${VISIT_REPORT_DETAILS_LIMIT} characters so the report and location fit in one message.`,
+      'err',
+    );
+  const coordinators = S.users.filter((user) => user.role === 'admin' && user.status === 'active');
+  if (!coordinators.length)
+    return toast('No active coordinator account is available to receive the report.', 'err');
+  const status = form.querySelector('[data-report-status]'),
+    button = form.querySelector('button');
+  if (button) button.disabled = true;
+  try {
+    const result = await captureGpsOnce(status);
+    if (!result.position) {
+      if (status) status.textContent = result.error + ' The report was not sent.';
+      toast(result.error, 'err');
+      return;
+    }
+    const record = createLocationRecord({
+      position: result.position,
+      placement,
       recordType: 'supervisor_visit',
-      relatedRecordId: null,
-      visitNotes: V(form, 'notes'),
+      visitNotes: details,
       confirmed: true,
-      lat: Number(coords.latitude).toFixed(6),
-      lng: Number(coords.longitude).toFixed(6),
-      accuracy: coords.accuracy,
-      demo: false,
-      at: draft.capturedAt,
-      sync: false,
-      verified: false,
-    };
-  await persistLocationRecord(record);
-  delete S.visitDrafts[placement.id];
-  save();
-  render();
-  if (record.sync)
-    toast('Visit confirmed locally; secure Supabase sync is pending and the location is not verified.', 'err');
-  else if (record.captureStatus === 'low_accuracy')
-    toast('Visit confirmed. Its GPS reading has low accuracy and is not verified.', 'err');
-  else if (record.verified) toast('Site visit confirmed and securely saved.', 'ok');
-  else toast('Site visit confirmed in this demo; it is not server-verified.', 'ok');
+    });
+    if (status) status.textContent = 'Location captured. Sending the report to the coordinator…';
+    await persistLocationRecord(record);
+    const sender = U(ME.id),
+      student = U(appOfPl(placement).studentId),
+      host = H(placement.hostId),
+      body = visitReportBody({
+        student,
+        host,
+        details,
+        lat: record.lat,
+        lng: record.lng,
+        accuracy: record.accuracy,
+      });
+    let deliveryError = '';
+    for (const coordinator of coordinators) {
+      const recipient = U(coordinator.id),
+        remoteKey = `${sender.profileId}:${recipient.profileId}`;
+      if (window.LEAP_SUPABASE && sender.profileId && recipient.profileId) {
+        try {
+          const saved = await window.LEAP_SUPABASE.sendMessage({
+            senderId: sender.profileId,
+            recipientId: recipient.profileId,
+            body,
+          });
+          const row = Array.isArray(saved) ? saved[0] : saved;
+          if (row) {
+            const remote = remoteMessageThreads.get(remoteKey) || [];
+            remote.push({
+              id: `supabase-${row.id}`,
+              from: ME.id,
+              to: recipient.id,
+              body: row.body,
+              at: row.created_at,
+            });
+            remoteMessageThreads.set(remoteKey, remote);
+            remoteMessageLoads.add(remoteKey);
+          }
+        } catch (error) {
+          console.error('Supabase visit report delivery failed:', error);
+          deliveryError =
+            'The visit report could not be sent to the coordinator. Check your connection and account permissions.';
+          continue;
+        }
+      } else
+        S.messages.push({
+          id: nid('message'),
+          from: ME.id,
+          to: recipient.id,
+          body,
+          at: new Date().toISOString(),
+        });
+      notify(
+        recipient.id,
+        `Site visit report from ${ME.name}: ${student.name} at ${host.name}`,
+        '/admin/messages?with=' + ME.id,
+      );
+    }
+    if (!deliveryError)
+      audit(
+        'visit_report_sent',
+        `${student.name} at ${host.name} — shared with the coordinator with a GPS location`,
+      );
+    save();
+    render();
+    if (deliveryError) {
+      const freshForm = document.querySelector(
+        `form[data-submit="sendVisitReport"][data-pid="${placement.id}"]`,
+      );
+      if (freshForm) {
+        const freshDetails = freshForm.querySelector('textarea[name="details"]'),
+          freshStatus = freshForm.querySelector('[data-report-status]');
+        if (freshDetails) freshDetails.value = details;
+        if (freshStatus) freshStatus.textContent = deliveryError;
+      }
+      return toast(deliveryError, 'err');
+    }
+    toast(
+      record.sync
+        ? 'Visit report sent to the coordinator. The GPS location is still awaiting secure sync.'
+        : record.captureStatus === 'low_accuracy'
+          ? 'Visit report sent to the coordinator. The GPS reading has low accuracy and is not marked verified.'
+          : 'Visit report sent to the coordinator with your location.',
+      record.sync || record.captureStatus === 'low_accuracy' ? 'err' : 'ok',
+    );
+  } finally {
+    if (button && button.isConnected) button.disabled = false;
+  }
 };
 A.filterLocations = (form) => {
   const query = new URLSearchParams();

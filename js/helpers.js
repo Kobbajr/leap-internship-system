@@ -180,7 +180,6 @@ function load() {
   S.messages = Array.isArray(S.messages) ? S.messages : [];
   S.accountRequests = Array.isArray(S.accountRequests) ? S.accountRequests : [];
   S.locations = Array.isArray(S.locations) ? S.locations : [];
-  S.visitDrafts = S.visitDrafts && typeof S.visitDrafts === 'object' ? S.visitDrafts : {};
   S.hostResponses = S.hostResponses && typeof S.hostResponses === 'object' ? S.hostResponses : {};
   S.logbookWeeks = S.logbookWeeks && typeof S.logbookWeeks === 'object' ? S.logbookWeeks : {};
   S.logs = Array.isArray(S.logs) ? S.logs : [];
